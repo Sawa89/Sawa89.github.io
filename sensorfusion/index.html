@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sensorfusion</title>
+<meta name="description" content="Kombiniert Beschleunigungssensor, Gyroskop, Kompass und GPS des Smartphones zu Lage, Kurs, Kräften, Bewegung und Vibrationsspektrum.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fusion">
+<meta name="theme-color" content="#0a0e13">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>
+:root{color-scheme:dark;--bg:#0a0e13;--pan:#11171f;--ln:#223040;--ink:#e9eef4;--dim:#8796a7;--cy:#3fd3e3;--mg:#e65ad8;--am:#ffb21e;--ok:#4cd486}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(84px + env(safe-area-inset-bottom)) env(safe-area-inset-left);overflow-x:clip;-webkit-user-select:none;user-select:none}
+main,header{max-width:560px;margin:0 auto;padding:0 12px}
+section{background:var(--pan);border-radius:18px;padding:14px;margin:10px 0}
+h2{font-size:15px;font-weight:650;margin:0 0 10px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+h2 small{font-size:12px;font-weight:500;color:var(--dim);text-align:right}
+canvas{display:block;width:100%}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center;margin-top:10px}
+.v{font-size:21px;font-weight:650;line-height:1.15;white-space:nowrap}
+.l{font-size:12px;color:var(--dim)}
+button{font:inherit;color:inherit;border:0;border-radius:12px;background:#1b2430;min-height:44px;padding:0 14px;font-weight:600;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;padding-top:12px;padding-bottom:2px}
+header b{font-size:22px;font-weight:700}
+#st{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:7px}
+#st i{width:9px;height:9px;border-radius:50%;background:var(--dim)}
+#st.live i{background:var(--ok)}#st.demo i{background:var(--am)}#st.rec i{background:#ff4d5e}
+</style>
+<header><b>Sensorfusion</b><span id="st"><i></i><span id="stT">Bereit</span></span></header>
+
+<main>
+<style>
+.hb{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.seg{display:flex;background:var(--bg);border-radius:12px;padding:3px;gap:2px}
+.seg button{min-height:38px;padding:0 11px;font-size:13px;background:none;color:var(--dim);border-radius:10px}
+.seg button[aria-pressed=true]{background:var(--ln);color:var(--ink)}
+.adiw{position:relative;max-width:420px;margin:0 auto}
+#adi{aspect-ratio:1}
+#go{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:12px;padding:22px;background:rgba(10,14,19,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:16px}
+#go p{margin:0;max-width:30ch;color:#c8d2dd}
+#go[hidden]{display:none}
+.pri{background:var(--cy);color:#04222a;min-height:52px;padding:0 28px;font-size:17px;border-radius:14px}
+.ghost{background:none;color:var(--cy);min-height:44px}
+#err{color:#ffb4b4;font-size:14px}
+</style>
+<section>
+  <div class="hb"><h2 style="margin:0">Lage &amp; Kurs</h2>
+    <div class="seg" id="mount" role="group" aria-label="Bezugslage">
+      <button data-m="up">Aufrecht</button><button data-m="flat">Flach</button><button data-m="tare">Nullen</button>
+    </div>
+  </div>
+  <div class="adiw">
+    <canvas id="adi" aria-label="Künstlicher Horizont mit Kompassrose"></canvas>
+    <div id="go">
+      <p>Gyroskop, Beschleunigungssensor, Kompass und GPS werden live zu einem Bild kombiniert.</p>
+      <button id="start" class="pri">Sensoren starten</button>
+      <button id="demo" class="ghost">Demo mit simulierten Daten</button>
+      <p id="err" role="alert"></p>
+    </div>
+  </div>
+  <div class="row">
+    <div><div class="v" id="vRoll">–</div><div class="l">Rollen</div></div>
+    <div><div class="v" id="vPitch">–</div><div class="l">Nicken</div></div>
+    <div><div class="v" id="vHead">–</div><div class="l">Kurs</div></div>
+    <div><div class="v" id="vTilt">–</div><div class="l">Neigung</div></div>
+  </div>
+</section>
+
+<style>
+.state{display:flex;align-items:center;gap:12px}
+.state i{flex:none;width:14px;height:14px;border-radius:50%;background:var(--dim)}
+#sName{font-size:28px;font-weight:700;line-height:1.1}
+#sTxt{color:var(--dim);font-size:14px}
+</style>
+<section>
+  <h2>Bewegung <small>Beschleunigung + Lage + GPS</small></h2>
+  <div class="state"><i id="sDot"></i><div><div id="sName">–</div><div id="sTxt">Startet nach dem Freigeben der Sensoren</div></div></div>
+  <div class="row">
+    <div><div class="v" id="vSteps">0</div><div class="l">Schritte</div></div>
+    <div><div class="v" id="vCad">–</div><div class="l">pro Minute</div></div>
+    <div><div class="v" id="vSpd">–</div><div class="l">km/h</div></div>
+    <div><div class="v" id="vStride">–</div><div class="l">m/Schritt</div></div>
+  </div>
+  <div class="row">
+    <div><div class="v" id="vAlt">–</div><div class="l">Höhe m</div></div>
+    <div><div class="v" id="vAcc">–</div><div class="l">GPS ± m</div></div>
+    <div><div class="v" id="vCog" style="color:var(--mg)">–</div><div class="l">Kurs GPS</div></div>
+    <div><div class="v" id="vDrift">–</div><div class="l">Versatz</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Kräfte <small>lineare Beschleunigung im Lagerahmen</small></h2>
+  <canvas id="gg" style="aspect-ratio:1;max-width:380px;margin:0 auto" aria-label="G-G-Diagramm: längs und quer"></canvas>
+  <div class="row">
+    <div><div class="v" id="vLon">–</div><div class="l">längs g</div></div>
+    <div><div class="v" id="vLat">–</div><div class="l">quer g</div></div>
+    <div><div class="v" id="vVert">–</div><div class="l">vertikal g</div></div>
+    <div><div class="v" id="vPeak">–</div><div class="l">Spitze g</div></div>
+  </div>
+</section>
+
+<style>
+.tau{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:10px;font-size:12px;color:var(--dim)}
+input[type=range]{width:100%;height:44px;accent-color:var(--cy);margin:0}
+</style>
+<section>
+  <h2>Fusion <small>Rollwinkel aus drei Quellen</small></h2>
+  <canvas id="strip" style="aspect-ratio:2.1" aria-label="Rollwinkel: nur Beschleunigung, nur Gyroskop, fusioniert"></canvas>
+  <div class="tau"><span>Beschl.</span><input id="tau" type="range" min="0" max="1" step="0.01" aria-label="Zeitkonstante des Komplementärfilters"><span>Gyro</span></div>
+  <div class="row">
+    <div><div class="v" id="tauV">–</div><div class="l">Filter τ</div></div>
+    <div><div class="v" id="vTrust">–</div><div class="l">Vertrauen</div></div>
+    <div><div class="v" id="vBias">–</div><div class="l">Gyro-Bias °/s</div></div>
+    <div><div class="v" id="vComp">–</div><div class="l">Kompass ±°</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Vibration <small>Spektrum der linearen Beschleunigung</small></h2>
+  <canvas id="fft" style="aspect-ratio:2.3" aria-label="Frequenzspektrum"></canvas>
+  <div class="row">
+    <div><div class="v" id="vRms">–</div><div class="l">RMS m/s²</div></div>
+    <div><div class="v" id="vFdom">–</div><div class="l">Frequenz Hz</div></div>
+    <div><div class="v" id="vAdom">–</div><div class="l">Ampl. m/s²</div></div>
+    <div><div class="v" id="vHz">–</div><div class="l">Abtastrate Hz</div></div>
+  </div>
+</section>
+</main>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(10,14,19,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--ln)}
+nav div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}
+nav button{min-height:46px;font-size:15px;padding:0 8px;white-space:nowrap}
+#rec[aria-pressed=true]{background:#5c1a22;color:#ffd9dc}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#223040;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+</style>
+<nav><div>
+  <button id="rec" aria-pressed="false">● Aufnahme</button>
+  <button id="csv">CSV teilen</button>
+  <button id="reset">Reset</button>
+</div></nav>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const G=9.80665,D=Math.PI/180,$=id=>document.getElementById(id);
+const C={ink:'#e9eef4',dim:'#8796a7',ln:'#223040',cy:'#3fd3e3',mg:'#e65ad8',am:'#ffb21e',sky:'#3a86d4',gnd:'#8a5a2c',ring:'#0d131a'};
+const FONT='-apple-system,system-ui,"Segoe UI",Roboto,sans-serif';
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const sc=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
+const len=a=>Math.hypot(a[0],a[1],a[2]);
+const nrm=a=>sc(a,1/(len(a)||1));
+const wrap=h=>((h%360)+360)%360;
+const adiff=(a,b)=>((a-b+540)%360)-180;
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const ok=x=>x!=null&&isFinite(x);
+const fmt=(x,d=0)=>ok(x)?x.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+
+/* ---------- Einstellungen ---------- */
+const cfg={tau:0.5,mount:'up',U:null,F:null};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('fusion-cfg')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('fusion-cfg',JSON.stringify(cfg))}catch(e){}};
+let FR;
+function frame(){
+  let U=[0,1,0],F=[0,0,-1];                       // aufrecht: Blick durch das Gerät
+  if(cfg.mount==='flat'){U=[0,0,1];F=[0,1,0]}      // flach: Oberkante zeigt nach vorn
+  if(cfg.mount==='tare'&&cfg.U&&cfg.F){U=cfg.U;F=cfg.F}
+  FR={U,F,R:crs(F,U)};
+}
+frame();
+
+/* ---------- Zustand ---------- */
+const S={run:false,demo:false,n:0,t:0,lastTs:0,hz:0,hzN:0,
+  s:1,sAcc:0,gs:1,gC:0,ys:1,yC:0,ls:1,lC:0,
+  u:[0,1,0],ug:[0,1,0],ua:[0,1,0],uaP:null,bias:[0,0,0],stillT:0,trust:1,
+  ori:null,comp:null,compP:null,compAcc:null,head:null,
+  lin:[0,0,0],along:0,lat:0,av:0,wAvg:0,
+  lp:0,armed:true,lastStep:-9,steps:0,stepT:[],cad:0,
+  speed:null,course:null,alt:null,acc:null,gpsT:-1e9,prev:null,
+  peak:0,env:new Float32Array(36),trail:[],gScale:0.5,
+  roll:0,pitch:0,rms:0,fdom:null,adom:null,
+  rec:false,rows:[],recT:0,recStart:0};
+const N=256,bx=new Float32Array(N),by=new Float32Array(N),bz=new Float32Array(N);let bi=0,bfill=0;
+const SH=600,sA=new Float32Array(SH),sG=new Float32Array(SH),sF=new Float32Array(SH);let si=0,scnt=0;
+const spec=new Float32Array(N/2);
+
+function euler(u){const r=dot(u,FR.R),f=dot(u,FR.F),up=dot(u,FR.U);return[Math.atan2(-r,up)/D,Math.atan2(f,Math.hypot(r,up))/D]}
+
+/* ---------- Fusion: ein Abtastschritt ---------- */
+function step(dt,aig,wr,al){
+  const n=len(aig);if(n<0.5)return;
+  // Vorzeichen der Beschleunigung gegen die Lage aus deviceorientation prüfen (iOS/Android verschieden)
+  if(S.ori){S.sAcc=S.sAcc*0.98+dot(aig,S.ori)/n;S.s=S.sAcc<0?-1:1}
+  const a=sc(aig,S.s),ua=sc(a,1/n);
+  // Vorzeichen des Gyroskops gegen die Änderung des Schwerevektors prüfen
+  if(S.uaP&&len(wr)>0.4&&Math.abs(n-G)<1.5){S.gC=S.gC*0.995+dot(sub(ua,S.uaP),sc(crs(S.uaP,wr),dt));if(Math.abs(S.gC)>0.004)S.gs=S.gC<0?-1:1}
+  S.uaP=ua;
+  // Gyro-Bias im Stillstand nachführen
+  const still=len(wr)<0.06&&Math.abs(n-G)<0.08;S.stillT=still?S.stillT+dt:0;
+  if(S.stillT>1)for(let i=0;i<3;i++)S.bias[i]+=(wr[i]-S.bias[i])*0.02;
+  const w=sc(sub(wr,S.bias),S.gs);
+  // Prädiktion: Erd-Hochvektor im Geräterahmen dreht mit −ω
+  S.u=nrm(add(S.u,sc(crs(S.u,w),dt)));
+  S.ug=nrm(add(S.ug,sc(crs(S.ug,w),dt)));
+  // Korrektur: Komplementärfilter, Gewicht sinkt bei Beschleunigung ≠ 1 g
+  S.trust=clamp(1-Math.abs(n-G)/(0.3*G),0,1);
+  const k=dt/(cfg.tau+dt)*S.trust;
+  S.u=nrm(add(sc(S.u,1-k),sc(ua,k)));S.ua=ua;
+  // Kurs: Gierrate um die Hochachse + Kompass
+  const yr=dot(w,S.u)/D;
+  if(ok(S.comp)){
+    if(ok(S.compP)&&Math.abs(yr)>15){S.yC=S.yC*0.99+adiff(S.comp,S.compP)*(-yr*dt);if(Math.abs(S.yC)>2)S.ys=S.yC<0?-1:1}
+    S.compP=S.comp;if(!ok(S.head))S.head=S.comp;
+  }
+  if(ok(S.head)){S.head=wrap(S.head-yr*S.ys*dt);if(ok(S.comp))S.head=wrap(S.head+adiff(S.comp,S.head)*dt/(1.5+dt))}
+  // Lineare Beschleunigung (ohne Schwerkraft)
+  let lin=sub(a,sc(S.u,G));
+  if(al){const l2=sc(al,S.s);if(len(l2)>0.8){S.lC=S.lC*0.99+dot(l2,lin);S.ls=S.lC<0?-1:1}lin=sc(l2,S.ls)}
+  S.lin=lin;
+  const u=S.u,av=dot(lin,u),h=sub(lin,sc(u,av));
+  let Fh=sub(FR.F,sc(u,dot(FR.F,u)));if(len(Fh)<0.25)Fh=sub(FR.U,sc(u,dot(FR.U,u)));Fh=nrm(Fh);
+  const Rh=crs(Fh,u);
+  S.along=dot(h,Fh);S.lat=dot(h,Rh);S.av=av;
+  bx[bi]=lin[0];by[bi]=lin[1];bz[bi]=lin[2];bi=(bi+1)%N;if(bfill<N)bfill++;
+  // Schritte: Peaks der vertikalen Beschleunigung (Tiefpass ~4 Hz)
+  S.lp+=(av-S.lp)*(dt/(0.04+dt));
+  if(S.armed&&S.lp>1.1&&S.t-S.lastStep>0.28&&!(S.speed>5.5)){S.steps++;S.lastStep=S.t;S.stepT.push(S.t);S.armed=false}
+  if(S.lp<0)S.armed=true;
+  while(S.stepT.length&&S.t-S.stepT[0]>8)S.stepT.shift();
+  // G-G-Hüllkurve und Spur
+  const gh=Math.hypot(S.along,S.lat)/G;
+  S.trail.push([S.along/G,S.lat/G]);if(S.trail.length>180)S.trail.shift();
+  if(gh>0.02){const i=((Math.round(Math.atan2(S.lat,S.along)/(Math.PI/18))%36)+36)%36;if(gh>S.env[i])S.env[i]=gh}
+  S.peak=Math.max(S.peak,len(lin)/G);
+  S.wAvg+=(len(w)-S.wAvg)*0.05;
+  [S.roll,S.pitch]=euler(S.u);
+  sA[si]=euler(ua)[0];sG[si]=euler(S.ug)[0];sF[si]=S.roll;si=(si+1)%SH;if(scnt<SH)scnt++;
+  S.n++;S.hzN++;
+  if(S.rec&&S.t-S.recT>=0.05){S.recT=S.t;S.rows.push([S.t-S.recStart,S.roll,S.pitch,S.head,S.comp,S.along/G,S.lat/G,av,S.rms,len(w)/D,S.steps,S.speed,S.course,S.latD,S.lonD,S.alt,S.acc])}
+}
+
+function onMotion(e){
+  const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;
+  const ts=e.timeStamp/1000,dt=S.lastTs?clamp(ts-S.lastTs,0.002,0.1):1/60;S.lastTs=ts;S.t+=dt;
+  const r=e.rotationRate||{};
+  const w=[(r.beta||0)*D,(r.gamma||0)*D,(r.alpha||0)*D];
+  const ac=e.acceleration,al=ac&&ac.x!=null?[ac.x,ac.y,ac.z]:null;
+  step(dt,[g.x,g.y,g.z],w,al);
+}
+function onOri(e){
+  if(e.beta==null)return;
+  const b=e.beta*D,c=e.gamma*D;
+  S.ori=[-Math.sin(c)*Math.cos(b),Math.sin(b),Math.cos(c)*Math.cos(b)];
+  if(typeof e.webkitCompassHeading==='number'&&e.webkitCompassHeading>=0){S.comp=e.webkitCompassHeading;S.compAcc=e.webkitCompassAccuracy}
+  else if(e.absolute&&e.alpha!=null)S.comp=wrap(360-e.alpha);
+}
+function hav(a,b){const R=6371e3,p1=a.lat*D,p2=b.lat*D,dp=p2-p1,dl=(b.lon-a.lon)*D;
+  const x=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function onPos(p){
+  const c=p.coords,t=p.timestamp/1000,cur={lat:c.latitude,lon:c.longitude,t};
+  let v=ok(c.speed)&&c.speed>=0?c.speed:null;
+  if(v==null&&S.prev&&c.accuracy<30&&t-S.prev.t>0.5)v=hav(S.prev,cur)/(t-S.prev.t);
+  S.prev=cur;S.speed=v;S.course=ok(c.heading)&&v>1?c.heading:null;
+  S.alt=c.altitude;S.acc=c.accuracy;S.latD=c.latitude;S.lonD=c.longitude;S.gpsT=performance.now();
+}
+
+/* ---------- Analyse (4×/s): RMS, Spektrum, Kadenz, Zustand ---------- */
+function fft(re,im){
+  const n=re.length;
+  for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let l=2;l<=n;l<<=1){const a=-2*Math.PI/l,wr=Math.cos(a),wi=Math.sin(a);
+    for(let i=0;i<n;i+=l){let cr=1,ci=0;for(let k=0;k<l/2;k++){const p=i+k,q=p+l/2,tr=re[q]*cr-im[q]*ci,ti=re[q]*ci+im[q]*cr;
+      re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti;const nc=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=nc}}}
+}
+const re=new Float32Array(N),im=new Float32Array(N);
+let specOK=false;
+function analyse(){
+  if(!S.n)return;
+  const fs=S.hz||60,m=Math.min(bfill,Math.round(fs));let ss=0;
+  for(let i=1;i<=m;i++){const j=(bi-i+N)%N;ss+=bx[j]*bx[j]+by[j]*by[j]+bz[j]*bz[j]}
+  S.rms=m?Math.sqrt(ss/m):0;
+  if(bfill===N){
+    spec.fill(0);
+    for(const b of[bx,by,bz]){let mu=0;for(let i=0;i<N;i++)mu+=b[i];mu/=N;
+      for(let i=0;i<N;i++){re[i]=(b[(bi+i)%N]-mu)*(0.5-0.5*Math.cos(2*Math.PI*i/(N-1)));im[i]=0}
+      fft(re,im);for(let k=0;k<N/2;k++)spec[k]+=re[k]*re[k]+im[k]*im[k]}
+    let kb=-1;for(let k=0;k<N/2;k++){spec[k]=Math.sqrt(spec[k])*4/N;if(k*fs/N>=0.5&&(kb<0||spec[k]>spec[kb]))kb=k}
+    S.kdom=kb;S.fdom=kb*fs/N;S.adom=spec[kb];specOK=true;drawFFT();
+  }
+  const st=S.stepT;S.cad=st.length>=4&&S.t-st[st.length-1]<1.6?(st.length-1)/(st[st.length-1]-st[0])*60:0;
+  classify();
+}
+function speedNow(){return performance.now()-S.gpsT<5000&&ok(S.speed)?S.speed:null}
+function classify(){
+  const v=speedNow(),cad=S.cad,stride=v>0.3&&cad>0?v/(cad/60):null;
+  let k,t,c=C.ink;
+  if(v>5.5&&cad<40){k='Fahrzeug';c=C.mg;t=`GPS-Tempo ohne Schrittrhythmus · Vibration ${fmt(S.rms,2)} m/s² RMS`}
+  else if(cad>=140){k='Laufen';c=C.am;t=`Schrittrhythmus ${fmt(cad/60,1)} Hz in der vertikalen Beschleunigung`}
+  else if(cad>=50){k='Gehen';c=C.cy;t=`Schrittrhythmus ${fmt(cad/60,1)} Hz`+(stride?' · Schrittlänge aus GPS-Tempo':' · für die Schrittlänge fehlt noch GPS')}
+  else if(v>2.5){k='Rad oder Roller';c=C.mg;t='GPS-Tempo ohne Schrittrhythmus'}
+  else if(S.rms<0.05&&S.wAvg<0.03){k='Abgelegt';c=C.dim;t='Keine Bewegung · der Gyro-Bias wird jetzt nachgeführt'}
+  else if(S.rms<0.3&&S.wAvg<0.35){k='In der Hand';t='Leichte Bewegung, kein Gangmuster'}
+  else{k='Bewegt';t=`Schwenken oder Schütteln · ${fmt(S.rms,1)} m/s² RMS`}
+  S.state=k;S.stateC=c;S.stateT=t;S.stride=stride;
+}
+
+/* ---------- Zeichnen ---------- */
+const dpr=()=>Math.min(window.devicePixelRatio||1,3);
+function prep(c){const w=c.clientWidth,h=c.clientHeight,r=dpr();
+  if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}
+  const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,w,h);return[x,w,h]}
+const adi=$('adi'),gg=$('gg'),strip=$('strip'),fftc=$('fft');
+
+function drawADI(){
+  const[x,w,h]=prep(adi),cx=w/2,cy=h/2,R=Math.min(w,h)/2-2,ri=R*0.76,hd=ok(S.head)?S.head:0;
+  x.save();x.translate(cx,cy);
+  x.fillStyle=C.ring;x.beginPath();x.arc(0,0,R,0,7);x.fill();
+  // Kompassrose (dreht mit dem Kurs)
+  x.save();x.rotate(-hd*D);x.textAlign='center';x.textBaseline='middle';
+  for(let a=0;a<360;a+=5){x.save();x.rotate(a*D);const big=a%30===0,mid=a%10===0;
+    x.strokeStyle=big?C.ink:'#5d6b7b';x.lineWidth=big?2:1;x.beginPath();x.moveTo(0,-R+3);x.lineTo(0,-R+3+(big?R*0.075:mid?R*0.05:R*0.03));x.stroke();
+    if(big){const lab={0:'N',90:'O',180:'S',270:'W'}[a];x.fillStyle=a===0?'#ff6a5c':lab?C.ink:C.dim;
+      x.font=`${lab?700:500} ${R*(lab?0.085:0.065)}px ${FONT}`;x.fillText(lab||String(a/10),0,-R+R*0.165)}
+    x.restore()}
+  if(ok(S.course)&&speedNow()>1){x.save();x.rotate(S.course*D);x.fillStyle=C.mg;x.beginPath();
+    x.moveTo(0,-ri-3);x.lineTo(-R*0.05,-ri-R*0.1);x.lineTo(R*0.05,-ri-R*0.1);x.closePath();x.fill();x.restore()}
+  x.restore();
+  // Steuerstrich
+  x.fillStyle=C.cy;x.beginPath();x.moveTo(0,-R+R*0.235);x.lineTo(-R*0.045,-R+1);x.lineTo(R*0.045,-R+1);x.closePath();x.fill();
+  // Künstlicher Horizont
+  x.save();x.beginPath();x.arc(0,0,ri,0,7);x.clip();
+  const pp=ri/40;x.rotate(-S.roll*D);x.translate(0,S.pitch*pp);
+  x.fillStyle=C.sky;x.fillRect(-3*ri,-6*ri,6*ri,6*ri);x.fillStyle=C.gnd;x.fillRect(-3*ri,0,6*ri,6*ri);
+  x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.moveTo(-3*ri,0);x.lineTo(3*ri,0);x.stroke();
+  x.lineWidth=1.5;x.fillStyle='#fff';x.font=`600 ${ri*0.085}px ${FONT}`;x.textBaseline='middle';
+  for(let p=-90;p<=90;p+=5){if(!p)continue;const y=-p*pp,L=p%10?ri*0.1:ri*0.24;
+    x.beginPath();x.moveTo(-L,y);x.lineTo(L,y);x.stroke();
+    if(p%10===0){x.textAlign='right';x.fillText(Math.abs(p),-L-6,y);x.textAlign='left';x.fillText(Math.abs(p),L+6,y)}}
+  x.restore();
+  // Rollskala (fest) und Himmelszeiger (dreht mit)
+  x.strokeStyle='#fff';x.lineWidth=2;
+  for(const a of[-60,-45,-30,-20,-10,0,10,20,30,45,60]){x.save();x.rotate(a*D);const L=a%30===0?ri*0.11:ri*0.07;
+    x.beginPath();x.moveTo(0,-ri+1);x.lineTo(0,-ri+L);x.stroke();x.restore()}
+  x.save();x.rotate(-S.roll*D);x.fillStyle='#fff';x.beginPath();x.moveTo(0,-ri+ri*0.12);x.lineTo(-ri*0.05,-ri+ri*0.21);x.lineTo(ri*0.05,-ri+ri*0.21);x.closePath();x.fill();x.restore();
+  x.strokeStyle=C.ln;x.lineWidth=2;x.beginPath();x.arc(0,0,ri,0,7);x.stroke();
+  // Flugzeugsymbol (fest)
+  x.lineCap='round';x.lineJoin='round';
+  for(const[col,lw]of[['#0a0e13',9],[C.am,5]]){x.strokeStyle=col;x.lineWidth=lw;x.beginPath();
+    x.moveTo(-ri*0.56,0);x.lineTo(-ri*0.2,0);x.lineTo(-ri*0.2,ri*0.07);x.moveTo(ri*0.56,0);x.lineTo(ri*0.2,0);x.lineTo(ri*0.2,ri*0.07);x.stroke()}
+  x.fillStyle=C.am;x.strokeStyle='#0a0e13';x.lineWidth=2;x.beginPath();x.arc(0,0,ri*0.035,0,7);x.fill();x.stroke();
+  x.restore();
+}
+
+function drawGG(){
+  const[x,w,h]=prep(gg),cx=w/2,cy=h/2,R=Math.min(w,h)/2-20;
+  let mx=0;for(const e of S.env)mx=Math.max(mx,e);mx=Math.max(mx,Math.hypot(S.along,S.lat)/G);
+  S.gScale=[0.2,0.5,1,2,4].find(s=>s>=mx*1.05)||4;const k=R/S.gScale;
+  x.strokeStyle=C.ln;x.lineWidth=1;x.fillStyle=C.dim;x.font=`11px ${FONT}`;x.textAlign='left';x.textBaseline='bottom';
+  for(let i=1;i<=4;i++){const r=R*i/4;x.beginPath();x.arc(cx,cy,r,0,7);x.stroke();
+    if(i%2===0)x.fillText(fmt(S.gScale*i/4,S.gScale<1?2:1)+' g',cx+r*0.71+3,cy-r*0.71)}
+  x.beginPath();x.moveTo(cx-R,cy);x.lineTo(cx+R,cy);x.moveTo(cx,cy-R);x.lineTo(cx,cy+R);x.stroke();
+  x.font=`12px ${FONT}`;x.textAlign='center';x.textBaseline='middle';
+  x.fillText('Beschleunigen',cx,cy-R-11);x.fillText('Bremsen',cx,cy+R+11);
+  x.save();x.translate(cx-R-10,cy);x.rotate(-Math.PI/2);x.fillText('links',0,0);x.restore();
+  x.save();x.translate(cx+R+10,cy);x.rotate(Math.PI/2);x.fillText('rechts',0,0);x.restore();
+  // Hüllkurve
+  x.beginPath();for(let i=0;i<=36;i++){const j=i%36,a=j*Math.PI/18,r=S.env[j]*k;x.lineTo(cx+Math.sin(a)*r,cy-Math.cos(a)*r)}
+  x.fillStyle='rgba(63,211,227,.12)';x.fill();x.strokeStyle='rgba(63,211,227,.55)';x.lineWidth=1.5;x.stroke();
+  // Spur
+  const T=S.trail;x.lineWidth=2;x.lineCap='round';
+  for(let i=1;i<T.length;i++){x.strokeStyle=`rgba(233,238,244,${(i/T.length*0.8).toFixed(3)})`;x.beginPath();
+    x.moveTo(cx+T[i-1][1]*k,cy-T[i-1][0]*k);x.lineTo(cx+T[i][1]*k,cy-T[i][0]*k);x.stroke()}
+  const px=cx+S.lat/G*k,py=cy-S.along/G*k;
+  x.fillStyle='#fff';x.strokeStyle=C.cy;x.lineWidth=3;x.beginPath();x.arc(px,py,7,0,7);x.fill();x.stroke();
+}
+
+function drawStrip(){
+  const[x,w,h]=prep(strip),pl=34,pr=58,pt=8,pb=8,W=w-pl-pr,H=h-pt-pb;
+  let mx=10;for(let i=0;i<scnt;i++){mx=Math.max(mx,Math.abs(sF[i]),Math.abs(sA[i]))}mx=Math.min(180,Math.ceil(mx/10)*10);
+  const Y=v=>pt+H/2-clamp(v,-mx,mx)/mx*H/2;
+  x.strokeStyle=C.ln;x.lineWidth=1;x.fillStyle=C.dim;x.font=`11px ${FONT}`;x.textAlign='right';x.textBaseline='middle';
+  for(const v of[-mx,-mx/2,0,mx/2,mx]){x.beginPath();x.moveTo(pl,Y(v));x.lineTo(pl+W,Y(v));x.stroke();x.fillText(fmt(v)+'°',pl-5,Y(v))}
+  const line=(arr,col,lw,dash)=>{if(scnt<2)return;x.strokeStyle=col;x.lineWidth=lw;x.setLineDash(dash||[]);x.beginPath();
+    for(let i=0;i<scnt;i++){const j=(si-scnt+i+SH)%SH;const X=pl+W*(SH-scnt+i)/(SH-1);i?x.lineTo(X,Y(arr[j])):x.moveTo(X,Y(arr[j]))}x.stroke();x.setLineDash([])};
+  line(sA,'rgba(135,150,167,.85)',1);line(sG,C.am,1.5,[5,4]);line(sF,C.cy,2.5);
+  if(scnt){const last=j=>(si-1+SH)%SH;const labs=[['Beschl.',sA[last()],C.dim],['Gyro',sG[last()],C.am],['Fusion',sF[last()],C.cy]].map(l=>[l[0],Y(l[1]),l[2]]).sort((a,b)=>a[1]-b[1]);
+    for(let i=1;i<3;i++)if(labs[i][1]-labs[i-1][1]<14)labs[i][1]=labs[i-1][1]+14;
+    const over=labs[2][1]-(pt+H);if(over>0)for(const l of labs)l[1]-=over;
+    x.textAlign='left';x.font=`600 12px ${FONT}`;for(const[t,y,c]of labs){x.fillStyle=c;x.fillText(t,pl+W+6,y)}}
+  x.fillStyle=C.dim;x.font=`11px ${FONT}`;x.textAlign='left';x.textBaseline='bottom';x.fillText('letzte 10 s',pl+4,h-1);
+}
+
+function drawFFT(){
+  const[x,w,h]=prep(fftc),pl=8,pr=8,pt=18,pb=18,W=w-pl-pr,H=h-pt-pb,fs=S.hz||60,nb=N/2;
+  const Yv=a=>clamp((Math.log10(Math.max(a,1e-4))+3)/4,0,1);  // 0,001 … 10 m/s²
+  x.strokeStyle=C.ln;x.lineWidth=1;x.fillStyle=C.dim;x.font=`11px ${FONT}`;x.textAlign='center';x.textBaseline='top';
+  x.beginPath();x.moveTo(pl,pt+H);x.lineTo(pl+W,pt+H);x.stroke();
+  for(let f=0;f<=fs/2;f+=5){const X=pl+W*f/(fs/2);x.fillText(f+(f+5>fs/2?' Hz':''),clamp(X,pl+8,pl+W-14),pt+H+3)}
+  if(!specOK)return;
+  const bw=W/nb;
+  for(let k=1;k<nb;k++){const v=Yv(spec[k])*H;x.fillStyle=k===S.kdom?C.cy:'#3a4a5d';x.fillRect(pl+k*bw,pt+H-v,Math.max(bw-0.6,1),v)}
+  if(S.kdom>0){const X=pl+S.kdom*bw,Yt=pt+H-Yv(spec[S.kdom])*H;x.fillStyle=C.cy;x.font=`600 12px ${FONT}`;x.textBaseline='bottom';
+    x.textAlign=X>w-60?'right':'left';x.fillText(fmt(S.fdom,1)+' Hz',X+(X>w-60?-4:4),Math.max(Yt,pt+12))}
+}
+
+/* ---------- Text ---------- */
+const T=(id,v)=>{const e=$(id);if(e.textContent!==v)e.textContent=v};
+function text(){
+  T('vRoll',fmt(S.roll)+'°');T('vPitch',fmt(S.pitch)+'°');T('vHead',ok(S.head)?fmt(S.head)+'°':'–');
+  T('vTilt',fmt(Math.acos(clamp(dot(S.u,FR.U),-1,1))/D)+'°');
+  const v=speedNow();
+  T('vSteps',fmt(S.steps));T('vCad',S.cad?fmt(S.cad):'–');T('vSpd',ok(v)?fmt(v*3.6,1):'–');T('vStride',ok(S.stride)&&S.cad?fmt(S.stride,2):'–');
+  T('vAlt',ok(S.alt)&&performance.now()-S.gpsT<15000?fmt(S.alt):'–');T('vAcc',ok(S.acc)?fmt(S.acc):'–');
+  const cog=ok(S.course)&&v>1?S.course:null;T('vCog',ok(cog)?fmt(cog)+'°':'–');
+  T('vDrift',ok(cog)&&ok(S.head)?fmt(adiff(cog,S.head))+'°':'–');
+  if(S.state){T('sName',S.state);T('sTxt',S.stateT);$('sDot').style.background=S.stateC}
+  T('vLon',fmt(S.along/G,2));T('vLat',fmt(S.lat/G,2));T('vVert',fmt(S.av/G,2));T('vPeak',fmt(S.peak,2));
+  T('tauV',fmt(cfg.tau,cfg.tau<1?2:1)+' s');T('vTrust',fmt(S.trust*100)+' %');
+  T('vBias',fmt(len(S.bias)/D,2));T('vComp',ok(S.compAcc)&&S.compAcc>=0?fmt(S.compAcc):'–');
+  T('vRms',fmt(S.rms,2));T('vFdom',specOK?fmt(S.fdom,1):'–');T('vAdom',specOK?fmt(S.adom,2):'–');T('vHz',S.hz?fmt(S.hz):'–');
+  const st=$('st');
+  if(S.rec){st.className='rec';const d=S.t-S.recStart;T('stT',`Aufnahme ${Math.floor(d/60)}:${String(Math.floor(d%60)).padStart(2,'0')} · ${fmt(S.rows.length)} Zeilen`)}
+  else if(S.demo){st.className='demo';T('stT','Demo-Daten')}
+  else if(S.run&&S.n){st.className='live';T('stT','Live · '+fmt(S.hz)+' Hz')}
+  else if(S.run){st.className='';T('stT','Warte auf Sensoren …')}
+}
+
+let lastN=-1,lastTxt=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  if(S.n!==lastN){lastN=S.n;drawADI();drawGG();drawStrip()}
+  if(now-lastTxt>120){lastTxt=now;text()}
+}
+setInterval(()=>{S.hz=S.hz?S.hz*0.5+S.hzN*0.5:S.hzN;S.hzN=0},1000);
+setInterval(analyse,250);
+
+/* ---------- Bedienung ---------- */
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
+let wl=null;async function wake(){try{wl=await navigator.wakeLock?.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.run&&!S.demo)wake()});
+
+async function start(){
+  $('err').textContent='';
+  try{
+    if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
+      const r=await DeviceMotionEvent.requestPermission();
+      if(r!=='granted')throw new Error('Zugriff auf Bewegung & Ausrichtung wurde abgelehnt. Schließe die App ganz, öffne sie neu und tippe auf „Erlauben“.');
+    }
+    if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){try{await DeviceOrientationEvent.requestPermission()}catch(e){}}
+  }catch(e){$('err').textContent=e.message;return}
+  addEventListener('devicemotion',onMotion);addEventListener('deviceorientation',onOri);addEventListener('deviceorientationabsolute',onOri);
+  if(navigator.geolocation)navigator.geolocation.watchPosition(onPos,()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  S.run=true;$('go').hidden=true;wake();
+  setTimeout(()=>{if(!S.n&&!S.demo){S.run=false;$('go').hidden=false;
+    $('err').textContent=location.protocol!=='https:'?'Bewegungssensoren laufen nur über HTTPS. Öffne die App über ihre https-Adresse.':'Keine Bewegungsdaten empfangen. Dieses Gerät hat womöglich keine Bewegungssensoren.'}},3000);
+}
+
+let demoT=0;
+function demo(){
+  if(S.demo)return;S.demo=true;S.run=true;$('go').hidden=true;
+  const U=[0,1,0],F=[0,0,-1],R=[1,0,0];let uPrev=null,h=40;
+  setInterval(()=>{
+    const dt=1/60;demoT+=dt;const t=demoT;S.t+=dt;
+    const r=(22*Math.sin(t*0.55)+4*Math.sin(t*2.3))*D,p=(9*Math.sin(t*0.33))*D,hr=8*Math.sin(t*0.12);h=wrap(h+hr*dt);
+    const u=add(add(sc(U,Math.cos(p)*Math.cos(r)),sc(F,Math.sin(p))),sc(R,-Math.cos(p)*Math.sin(r)));
+    const ud=uPrev?sc(sub(u,uPrev),1/dt):[0,0,0];uPrev=u;
+    const w=add(crs(ud,u),sc(u,-hr*D));
+    const Fh=nrm(sub(F,sc(u,dot(F,u)))),Rh=crs(Fh,u),ph=2*Math.PI*1.8*t;
+    const av=2.4*Math.sin(ph)+0.25*Math.sin(2*Math.PI*12*t)+(Math.random()-0.5)*0.3;
+    const fw=0.9*Math.sin(ph+1)+(Math.random()-0.5)*0.2,lt=1.3*Math.sin(t*0.4)+0.4*Math.sin(ph/2);
+    const lin=add(add(sc(u,av),sc(Fh,fw)),sc(Rh,lt));
+    S.ori=u;S.comp=wrap(h+(Math.random()-0.5)*6);S.compAcc=8;
+    step(dt,add(sc(u,G),lin),add(w,[(Math.random()-0.5)*0.02,(Math.random()-0.5)*0.02,(Math.random()-0.5)*0.02]),lin);
+  },1000/60);
+  setInterval(()=>{S.speed=1.4+0.12*Math.sin(demoT*0.2);S.course=wrap(h+6);S.alt=312+3*Math.sin(demoT*0.05);S.acc=5;S.latD=48.137;S.lonD=11.575;S.gpsT=performance.now()},1000);
+}
+
+function markMount(){for(const b of $('mount').children)b.setAttribute('aria-pressed',String(b.dataset.m===cfg.mount))}
+$('mount').addEventListener('click',e=>{const m=e.target.closest('button')?.dataset.m;if(!m)return;
+  if(m==='tare'){if(!S.n){toast('Erst die Sensoren starten');return}
+    const U=S.u.slice();let f=[0,0,-1];if(Math.abs(dot(f,U))>0.8)f=[0,1,0];
+    cfg.U=U;cfg.F=nrm(sub(f,sc(U,dot(f,U))));toast('Aktuelle Lage ist jetzt 0°')}
+  cfg.mount=m;save();frame();S.ug=S.u.slice();S.env.fill(0);S.trail=[];markMount()});
+const tau=$('tau');tau.value=String(Math.log10(cfg.tau/0.05)/2);
+tau.addEventListener('input',()=>{cfg.tau=0.05*10**(2*Number(tau.value));save()});
+$('start').addEventListener('click',start);
+$('demo').addEventListener('click',demo);
+$('reset').addEventListener('click',()=>{S.steps=0;S.stepT=[];S.peak=0;S.env.fill(0);S.trail=[];S.ug=S.u.slice();toast('Schritte, Spitzen und Gyro-Spur zurückgesetzt')});
+$('rec').addEventListener('click',()=>{
+  if(!S.run){toast('Erst die Sensoren starten');return}
+  S.rec=!S.rec;$('rec').setAttribute('aria-pressed',String(S.rec));$('rec').textContent=S.rec?'■ Stopp':'● Aufnahme';
+  if(S.rec){S.rows=[];S.recStart=S.t;S.recT=0}else toast(fmt(S.rows.length)+' Zeilen aufgenommen')});
+$('csv').addEventListener('click',async()=>{
+  if(!S.rows.length){toast('Noch keine Aufnahme vorhanden');return}
+  const head='t_s,roll_deg,pitch_deg,heading_deg,compass_deg,lon_g,lat_g,vert_ms2,rms_ms2,gyro_dps,steps,speed_ms,course_deg,lat,lon,alt_m,gps_acc_m';
+  const num=v=>ok(v)?(Math.abs(v)>=1000||Number.isInteger(v)?String(v):v.toFixed(4)):'';
+  const csv=head+'\n'+S.rows.map(r=>r.map((v,i)=>i===13||i===14?(ok(v)?v.toFixed(6):''):num(v)).join(',')).join('\n');
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const name=`sensorfusion-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.csv`;
+  const file=new File([csv],name,{type:'text/csv'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();
+});
+markMount();
+if(location.search.includes('debug'))window.S=S;
+addEventListener('resize',()=>{lastN=-1;if(specOK)drawFFT()});
+drawFFT();requestAnimationFrame(loop);
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
