@@ -1,6 +1,6 @@
 # Sensorfusion
 
-Web-App für den iPhone-Home-Bildschirm: kombiniert Beschleunigungssensor, Gyroskop, Kompass und GPS zu Lage & Kurs, Bewegung, Kräften (G-G-Diagramm), einem Fusionsvergleich und einem Vibrationsspektrum.
+Web-App für den iPhone-Home-Bildschirm: kombiniert Beschleunigungssensor, Gyroskop, Kompass und GPS zu Lage & Kurs, Strecke, Bewegung, Kräften (G-G-Diagramm), einem Fusionsvergleich und einem Vibrationsspektrum. Aufnahmen lassen sich speichern, abspielen und exportieren.
 
 **Live:** https://sawa89.github.io/sensorfusion/
 
@@ -10,14 +10,35 @@ Web-App für den iPhone-Home-Bildschirm: kombiniert Beschleunigungssensor, Gyros
 2. Teilen → „Zum Home-Bildschirm“ → Hinzufügen.
 3. App über das Icon öffnen, „Sensoren starten“ tippen, Bewegung & Ausrichtung sowie Standort erlauben.
 
-## Technik
+## Strecke
 
-- Komplementärfilter auf dem Schwerevektor (Gyro-Prädiktion, Beschleunigungs-Korrektur mit adaptiver Gewichtung bei ≠ 1 g), Zeitkonstante τ live einstellbar.
+Kalman-Filter mit konstanter Geschwindigkeit (Ost/Nord) in einer lokalen Tangentialebene:
+
+- **Messungen:** GPS-Position (σ aus der gemeldeten Genauigkeit), GPS-Doppler-Tempo + Kurs als Geschwindigkeitsvektor, Stillstand aus den Bewegungssensoren als Nullgeschwindigkeit (ZUPT).
+- **Prozessrauschen** passt sich dem erkannten Zustand an (abgelegt, gehen, laufen, Fahrzeug).
+- **Ausreißer** werden über die Mahalanobis-Distanz verworfen; nach fünf in Folge setzt der Filter neu auf.
+- **Ohne GPS** (> 3 s ohne Fix ≤ 30 m): Koppelnavigation mit Kadenz × Schrittlänge. Die Schrittlänge wird laufend aus GPS-Tempo / Kadenz kalibriert, die Richtung per Gyro-Gierrate nachgeführt. Im Fahrzeug bleibt das Tempo bis 120 s erhalten.
+- **Strecke** = ∫|v| dt, nur wenn Schritte oder Doppler-Tempo die Bewegung bestätigen. So summiert GPS-Rauschen im Stand keine Phantommeter auf.
+- **Anstieg** aus geglätteter GPS-Höhe mit 3 m Hysterese.
+
+Synthetischer Test (300 s Gehen = 420 m, GPS-Rauschen 3 m, 30 s GPS-Ausfall): Filter 416 m, Summe der Roh-GPS-Abstände 1 732 m.
+
+## Aufnahme und Wiedergabe
+
+- Gespeichert werden die **Rohdaten** (Beschleunigung, Drehrate, lineare Beschleunigung, Lage aus deviceorientation, Kompass mit voller Abtastrate, dazu jeder GPS-Fix) in IndexedDB, in 5-s-Blöcken.
+- Die Wiedergabe schickt die Rohdaten erneut durch die komplette Rechenkette. Filter τ und Bezugslage lassen sich währenddessen ändern.
+- Spulen nutzt Zwischenstände alle 60 s, Tempo 1× bis 32×.
+- Export: **CSV** (berechnete Werte mit 20 Hz), **Rohdaten-CSV** (wieder importierbar), **GPX** (gefilterter Weg).
+
+## Weitere Technik
+
+- Komplementärfilter auf dem Schwerevektor (Gyro-Prädiktion, Beschleunigungs-Korrektur mit adaptiver Gewichtung bei ≠ 1 g).
 - Kurs aus Gierrate um die Hochachse, gestützt durch den Kompass; GPS-Kurs als Vergleich.
 - Vorzeichen von Beschleunigung, Gyro und Gierrate werden zur Laufzeit geprüft (iOS/Android unterscheiden sich), Gyro-Bias im Stillstand nachgeführt.
-- Schritte aus der vertikalen Beschleunigung im Erdrahmen, Schrittlänge = GPS-Tempo / Kadenz.
 - FFT (256 Punkte, Hann-Fenster) über alle drei Achsen der linearen Beschleunigung.
-- Aufnahme mit 20 Hz, Export als CSV. Service Worker für den Offline-Betrieb.
-- `?debug` an der Adresse legt den internen Zustand als `window.S` in die Konsole.
+- Service Worker für den Offline-Betrieb.
+- `?debug` an der Adresse legt `S` (Zustand), `A` (App) und `dbg` (Funktionen) in die Konsole.
 
 Bezugslage: **Aufrecht** (Blick durch das Gerät, z. B. Autohalterung), **Flach** (Oberkante zeigt nach vorn) oder **Nullen** (aktuelle Lage = 0°).
+
+Hinweis: iOS pausiert Web-Apps im Hintergrund. Die Messung läuft nur bei geöffneter App; das Display bleibt dafür an.
