@@ -160,9 +160,20 @@ input[type=range]{width:100%;height:44px;accent-color:var(--cy);margin:0}
   </div>
 </section>
 
+<style>
+.snd{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+#sndBtn{display:inline-flex;align-items:center;gap:8px;padding:0 16px}
+#sndBtn[aria-pressed=true]{background:var(--cy);color:#04222a}
+#sndTxt{font-size:13px;color:var(--dim);margin:8px 0 0;min-height:2.9em}
+</style>
 <section>
   <h2>Vibration <small>Spektrum der linearen Beschleunigung</small></h2>
   <canvas id="fft" style="aspect-ratio:2.3" aria-label="Frequenzspektrum"></canvas>
+  <div class="snd">
+    <button id="sndBtn" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Ton</span></button>
+    <div class="seg" id="oct" role="group" aria-label="Transposition"><button data-o="6">×64</button><button data-o="7">×128</button><button data-o="8">×256</button></div>
+  </div>
+  <p id="sndTxt"></p>
   <div class="row">
     <div><div class="v" id="vRms">–</div><div class="l">RMS m/s²</div></div>
     <div><div class="v" id="vFdom">–</div><div class="l">Frequenz Hz</div></div>
@@ -224,7 +235,7 @@ nav button{min-height:46px;font-size:15px;padding:0 8px;white-space:nowrap;displ
 
 <script>
 {
-const G=9.80665,D=Math.PI/180,RE=6371008.8,F=15,N=256,SH=600,$=id=>document.getElementById(id);
+const G=9.80665,D=Math.PI/180,RE=6371008.8,F=15,N=256,SH=600,NP=6,$=id=>document.getElementById(id);
 const C={ink:'#e9eef4',dim:'#8796a7',ln:'#223040',cy:'#3fd3e3',mg:'#e65ad8',am:'#ffb21e',sky:'#3a86d4',gnd:'#8a5a2c',ring:'#0d131a'};
 const FONT='-apple-system,system-ui,"Segoe UI",Roboto,sans-serif';
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -246,7 +257,7 @@ const distT=m=>m>=1000?fmt(m/1000,2)+' km':fmt(m)+' m';
 const when=ms=>new Date(ms).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 
 /* ---------- Einstellungen ---------- */
-const cfg={tau:0.5,mount:'up',U:null,F:null};
+const cfg={tau:0.5,mount:'up',U:null,F:null,oct:7};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('fusion-cfg')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('fusion-cfg',JSON.stringify(cfg))}catch(e){}};
 let FR;
@@ -271,7 +282,7 @@ function fresh(){return{
   roll:0,pitch:0,rms:0,fdom:null,adom:null,kdom:-1,still:false,stillS:0,state:null,stateC:null,stateT:'',
   bx:new Float32Array(N),by:new Float32Array(N),bz:new Float32Array(N),bi:0,bfill:0,
   sA:new Float32Array(SH),sG:new Float32Array(SH),sF:new Float32Array(SH),si:0,scnt:0,
-  spec:new Float32Array(N/2),specOK:false,specNew:true,
+  spec:new Float32Array(N/2),specOK:false,specNew:true,peaks:[],peakV:0,
   nav:freshNav()}}
 function freshNav(){return{o:null,on:false,pe:0,pn:0,ve:0,vn:0,a:0,b:0,c:0,yaw:0,goodT:-1e9,rej:0,
   dist:0,dDr:0,moveT:0,asc:0,altF:null,altRef:null,stride:0.7,strideN:0,track:[],raw:[],trT:-1e9}}
@@ -351,6 +362,53 @@ function spectrum(fs){
     fft();for(let k=0;k<N/2;k++)sp[k]+=re[k]*re[k]+im[k]*im[k]}
   let kb=-1;for(let k=0;k<N/2;k++){sp[k]=Math.sqrt(sp[k])*4/N;if(k*fs/N>=0.5&&(kb<0||sp[k]>sp[kb]))kb=k}
   S.kdom=kb;S.fdom=kb*fs/N;S.adom=sp[kb];S.specOK=true;S.specNew=true;
+  // Spitzen für den Ton: lokale Maxima ab 0,5 Hz, höchstens 24 dB unter der stärksten, Frequenz parabolisch interpoliert
+  const pk=[],amax=sp[kb]||0;
+  for(let k=Math.max(1,Math.ceil(0.5*N/fs));k<N/2-1;k++){const a=sp[k];
+    if(a>sp[k-1]&&a>=sp[k+1]&&a>amax*0.06&&a>0.004){
+      const l0=Math.log(sp[k-1]+1e-9),l1=Math.log(a),l2=Math.log(sp[k+1]+1e-9),den=l0-2*l1+l2,dk=den<0?clamp(0.5*(l0-l2)/den,-0.5,0.5):0;
+      pk.push({f:(k+dk)*fs/N,a})}}
+  pk.sort((x,y)=>y.a-x.a);S.peaks=pk.slice(0,NP);S.peakV++;if(pk.length&&Math.abs(pk[0].f-S.fdom)<fs/N)S.fdom=pk[0].f;
+}
+
+/* ---------- Ton: die stärksten Schwingungen, um cfg.oct Oktaven transponiert ----------
+   Tonhöhe = Schwingfrequenz × 2^oct (Intervalle bleiben erhalten), Lautstärke der Teiltöne = relative Amplitude,
+   Gesamtlautstärke folgt dem RMS und, schnell, der momentanen Beschleunigung (Schritte werden als Puls hörbar). */
+const snd={on:false,ctx:null,osc:[],g:[],fq:[],gv:[],master:null,env:0,ver:-1};
+function sndInit(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}   // spielt auch bei Stummschalter
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
+  const c=new AC(),comp=c.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=6;comp.connect(c.destination);
+  snd.ctx=c;snd.master=c.createGain();snd.master.gain.value=0;snd.master.connect(comp);
+  for(let i=0;i<NP;i++){const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=440;g.gain.value=0;
+    o.connect(g);g.connect(snd.master);o.start();snd.osc.push(o);snd.g.push(g);snd.fq.push(440);snd.gv.push(0)}
+  return true;
+}
+function sndToggle(){
+  if(!snd.ctx&&!sndInit())return toast('Dieser Browser kann keine Töne erzeugen');
+  snd.on=!snd.on;
+  if(snd.on){snd.ctx.resume();snd.ver=-1;if(A.mode==='idle')toast('Ton ist an: Er setzt ein, sobald Daten laufen')}
+  else snd.master.gain.setTargetAtTime(0,snd.ctx.currentTime,0.05);
+  paintSnd();S.specNew=true;
+}
+function paintSnd(){$('sndBtn').setAttribute('aria-pressed',String(snd.on));for(const b of $('oct').children)b.setAttribute('aria-pressed',String(Number(b.dataset.o)===cfg.oct))}
+function sndTick(){
+  if(!snd.on||!snd.ctx)return;
+  const c=snd.ctx,now=c.currentTime,mul=2**cfg.oct,P=S.peaks||[];
+  if(S.peakV!==snd.ver){snd.ver=S.peakV;
+    const used=new Array(NP).fill(false),amax=P.length?P[0].a:1;
+    for(const p of P){                                   // jeder Spitze den Oszillator mit der nächstliegenden Tonhöhe geben
+      const fa=Math.min(p.f*mul,c.sampleRate/2-200);let best=-1,bd=1e9;
+      for(let i=0;i<NP;i++){if(used[i])continue;const d=Math.abs(Math.log2(snd.fq[i]/fa));if(d<bd){bd=d;best=i}}
+      used[best]=true;const g=(p.a/amax)**0.7/Math.sqrt(NP);
+      if(bd>0.25&&snd.gv[best]<0.02)snd.osc[best].frequency.setValueAtTime(fa,now);else snd.osc[best].frequency.setTargetAtTime(fa,now,0.08);
+      snd.g[best].gain.setTargetAtTime(g,now,0.08);snd.fq[best]=fa;snd.gv[best]=g}
+    for(let i=0;i<NP;i++)if(!used[i]&&snd.gv[i]){snd.g[i].gain.setTargetAtTime(0,now,0.1);snd.gv[i]=0}
+  }
+  const e=len(S.lin);snd.env+=(e-snd.env)*0.35;
+  const L=S.specOK?clamp((Math.log10(Math.max(S.rms,1e-4))+1.7)/2.2,0,1):0,m=clamp(snd.env/(1.5*S.rms+1e-3),0,1.4);
+  const quiet=A.mode==='idle'||(A.mode==='play'&&A.play&&A.play.paused);
+  snd.master.gain.setTargetAtTime(quiet?0:0.5*L*(0.35+0.65*m),now,0.03);
 }
 function analyse(){
   const fs=S.hz||60,m=Math.min(S.bfill,Math.round(fs));let ss=0;
@@ -754,6 +812,7 @@ function drawFFT(){
   for(let k=1;k<nb;k++){const v=Yv(sp[k])*H;x.fillStyle=k===S.kdom?C.cy:'#3a4a5d';x.fillRect(pl+k*bw,pt+H-v,Math.max(bw-0.6,1),v)}
   if(S.kdom>0){const X=pl+S.kdom*bw,Yt=pt+H-Yv(sp[S.kdom])*H;x.fillStyle=C.cy;x.font=`600 12px ${FONT}`;x.textBaseline='bottom';
     x.textAlign=X>w-60?'right':'left';x.fillText(fmt(S.fdom,1)+' Hz',X+(X>w-60?-4:4),Math.max(Yt,pt+12))}
+  if(snd.on){x.fillStyle='#fff';for(const p of S.peaks){const X=pl+p.f/(fs/2)*W+bw/2,Yt=pt+H-Yv(p.a)*H-5;x.beginPath();x.arc(X,Math.max(Yt,4),2.5,0,7);x.fill()}}
 }
 
 let trkSig='';
@@ -811,6 +870,10 @@ function text(){
   T('tauV',fmt(cfg.tau,cfg.tau<1?2:1)+' s');T('vTrust',fmt(S.trust*100)+' %');
   T('vBias',fmt(len(S.bias)/D,2));T('vComp',ok(S.compAcc)&&S.compAcc>=0?fmt(S.compAcc):'–');
   T('vRms',fmt(S.rms,2));T('vFdom',S.specOK?fmt(S.fdom,1):'–');T('vAdom',S.specOK?fmt(S.adom,2):'–');T('vHz',S.hz?fmt(S.hz):'–');
+  const mul=2**cfg.oct;
+  T('sndTxt',!snd.on?`Spielt die stärksten Schwingungen als Töne, ${cfg.oct} Oktaven höher (×${mul}). Die Abstände zwischen den Tönen bleiben wie in der Messung.`:
+    !S.specOK||!S.peaks.length?'Der Ton setzt ein, sobald gut 4 s Messdaten für das Spektrum da sind.':
+    S.peaks.slice(0,3).map(p=>`${fmt(p.f,1)} Hz → ${fmt(p.f*mul)} Hz`).join(' · ')+(S.rms<0.02?' · zu schwach, unter der Hörschwelle':''));
   const st=$('st');
   if(A.mode==='play'){const P=A.play;st.className='play';T('stT',`Wiedergabe · ${P.meta.name||when(P.meta.start)}`);
     T('ptime',`${hms(P.t)} / ${hms(P.dur)}`);if(!A.drag)$('seek').value=String(Math.round(P.dur?P.t/P.dur*1000:0))}
@@ -827,6 +890,7 @@ function loop(now){
   requestAnimationFrame(loop);
   const dtw=lastF?Math.min((now-lastF)/1000,0.1):0;lastF=now;
   if(A.mode==='play'&&A.play)playTick(dtw);
+  sndTick();
   if(S.n!==lastN){lastN=S.n;drawADI();drawGG();drawStrip()}
   if(S.specNew){S.specNew=false;drawFFT()}
   if(now-lastTrk>250){lastTrk=now;drawTrack()}
@@ -836,7 +900,7 @@ function loop(now){
 /* ---------- Bedienung ---------- */
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2800)}
 async function wake(){try{await navigator.wakeLock?.request('screen')}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&A.mode!=='idle')wake()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(A.mode!=='idle')wake();if(snd.on&&snd.ctx)snd.ctx.resume()});
 
 async function start(){
   $('err').textContent='';
@@ -903,8 +967,10 @@ seek.addEventListener('input',()=>{const P=A.play;if(!P)return;A.drag=true;P.t=N
 seek.addEventListener('change',()=>{A.drag=false});
 $('imp').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)importCSV(f).catch(()=>toast('Datei konnte nicht gelesen werden'))});
 
-markMount();
-if(location.search.includes('debug')){Object.defineProperty(window,'S',{get:()=>S});window.A=A;window.dbg={processAll,startPlay,Store,feedTo,renderList,rawCSV,derivedCSV,gpx}}
+$('sndBtn').addEventListener('click',sndToggle);
+$('oct').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cfg.oct=Number(b.dataset.o);save();snd.ver=-1;paintSnd()});
+markMount();paintSnd();
+if(location.search.includes('debug')){Object.defineProperty(window,'S',{get:()=>S});window.A=A;window.snd=snd;window.dbg={processAll,startPlay,Store,feedTo,renderList,rawCSV,derivedCSV,gpx}}
 addEventListener('resize',redraw);
 requestAnimationFrame(loop);
 Store.list().then(L=>{A.list=L;paint();finalizeOpen()}).catch(()=>paint());

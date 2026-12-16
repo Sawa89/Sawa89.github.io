@@ -30,6 +30,13 @@ Synthetischer Test (300 s Gehen = 420 m, GPS-Rauschen 3 m, 30 s GPS-Ausfall): Fi
 - Spulen nutzt Zwischenstände alle 60 s, Tempo 1× bis 32×.
 - Export: **CSV** (berechnete Werte mit 20 Hz), **Rohdaten-CSV** (wieder importierbar), **GPX** (gefilterter Weg).
 
+## Ton aus dem Vibrationsspektrum
+
+- Bis zu sechs Spektralspitzen (lokale Maxima ab 0,5 Hz, höchstens 24 dB unter der stärksten, Frequenz parabolisch interpoliert) steuern je einen Sinus-Oszillator (Web Audio).
+- Tonhöhe = Schwingfrequenz × 64, × 128 oder × 256 (6, 7 oder 8 Oktaven). Die Intervalle zwischen den Teiltönen bleiben wie in der Messung.
+- Lautstärke der Teiltöne nach relativer Amplitude; die Gesamtlautstärke folgt dem RMS und schnell der momentanen Beschleunigung, Schritte werden so als Puls hörbar. Unter 0,02 m/s² RMS bleibt es still.
+- Funktioniert auch bei der Wiedergabe von Aufnahmen. `navigator.audioSession.type = 'playback'` lässt den Ton auch bei aktivem Stummschalter spielen (wo iOS das unterstützt).
+
 ## Weitere Technik
 
 - Komplementärfilter auf dem Schwerevektor (Gyro-Prädiktion, Beschleunigungs-Korrektur mit adaptiver Gewichtung bei ≠ 1 g).
