@@ -1,22 +1,27 @@
-// Netzwerk zuerst, bei fehlender Verbindung aus dem Cache: Updates kommen sofort an, offline läuft die App weiter.
-const CACHE = 'sensorfusion-v3';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+// Alle Teile einer Version zusammen installieren, bevor sie offline aktiv wird.
+const CACHE = 'sensorfusion-v4';
+const FILES = ['./', 'index.html', 'studio.css', 'studio.js', 'telemetry.js',
+  'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const paths = new Set(FILES.map(file => new URL(file, self.registration.scope).pathname));
 
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
-  self.skipWaiting();
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE)
+    .then(cache => cache.addAll(FILES.map(file => new Request(file, {cache:'reload'}))))
+    .then(() => self.skipWaiting()));
 });
 
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))));
-  self.clients.claim();
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k.startsWith('sensorfusion-') && k !== CACHE)
+      .map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
 });
 
-self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(
-    fetch(e.request)
-      .then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }))
-  );
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== location.origin || !paths.has(url.pathname)) return;
+  event.respondWith(caches.open(CACHE).then(async cache => {
+    const saved = await cache.match(event.request, {ignoreSearch:true});
+    return saved || fetch(event.request);
+  }));
 });

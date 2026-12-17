@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fusion">
-<meta name="theme-color" content="#0a0e13">
+<meta name="theme-color" content="#080d14">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
@@ -31,6 +31,7 @@ button:disabled{opacity:.45}
 button:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<link rel="stylesheet" href="studio.css">
 </head>
 <body>
 
@@ -41,9 +42,74 @@ header b{font-size:22px;font-weight:700}
 #st i{width:9px;height:9px;border-radius:50%;background:var(--dim)}
 #st.live i{background:var(--ok)}#st.demo i{background:var(--am)}#st.rec i{background:#ff4d5e}#st.play i{background:var(--cy)}
 </style>
-<header><b>Sensorfusion</b><span id="st"><i></i><span id="stT">Bereit</span></span></header>
+<header>
+  <b><svg viewBox="0 0 24 24" width="29" height="29" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12h4l4-9 5 18 4-12 2 3h3" stroke-width="2.4"/></svg>Sensorfusion</b>
+  <span id="st"><i></i><span id="stT">Vorschau</span></span>
+  <button id="end" hidden>Beenden</button>
+</header>
+<div id="tabs" role="group" aria-label="Ansicht">
+  <button data-view="trail"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18h10a4 4 0 0 0 0-8H8a3 3 0 0 1 0-6h10"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="4" r="2"/></svg>Spur</button>
+  <button data-view="instruments"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/></svg>Instrumente</button>
+  <button data-view="frequency"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4m4-8v12m5-16v20m5-15v10m4-7v4"/></svg>Spektrum</button>
+  <button data-view="library"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9v12H3zM6 3h6l2 2h5"/></svg>Aufnahmen</button>
+</div>
 
 <main>
+<div id="go" class="panel">
+  <p id="intro">Miss deine Bewegung mit dem iPhone oder erkunde die simulierte Strecke.</p>
+  <div class="actions">
+    <button id="start" class="pri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Sensoren starten</button>
+    <button id="demo"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>Demo</button>
+  </div>
+  <label class="gpsOpt"><input id="gps" type="checkbox" checked>GPS für die Strecke nutzen</label>
+  <p id="err" role="alert"></p>
+</div>
+
+<div id="trail" class="view">
+  <section id="scene">
+    <div class="hb">
+      <h2 id="sceneTitle">Bewegungsspur</h2>
+      <div class="sceneTools">
+        <button id="align" aria-label="Ansicht zurücksetzen" title="Ansicht zurücksetzen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/></svg></button>
+        <div class="seg" id="projection" role="group" aria-label="Darstellung">
+          <button data-map="3">3D</button><button data-map="2">2D</button>
+        </div>
+      </div>
+    </div>
+    <div class="seg" id="channel" role="group" aria-label="Messwert für Farbe und Profil">
+      <button data-key="g">Kräfte</button><button data-key="speed">Tempo</button><button data-key="alt">Höhe</button><button data-key="cad">Takt</button><button data-key="spin">Drehung</button>
+    </div>
+    <div class="stage">
+      <canvas id="ribbon" aria-label="Messspur. Horizontal ziehen zum Drehen, Punkt antippen zum Auswählen." tabindex="0"></canvas>
+      <div id="noData"></div>
+    </div>
+    <div class="scale"><span id="scaleLow"></span><i></i><span id="scaleHigh"></span><span id="gesture"></span></div>
+    <div class="readHead"><b id="chartTitle">Beschleunigung</b><span id="chartValue"></span></div>
+    <div class="chart">
+      <canvas id="profile" aria-hidden="true"></canvas>
+      <input type="range" id="cursor" min="0" max="1" step="any" value="0" aria-label="Messzeitpunkt auswählen">
+    </div>
+    <div class="ticks"><span>0:00</span><span id="nowAt"></span><span id="until"></span></div>
+  </section>
+  <section id="moment">
+    <h2><span id="momentName">Messwerte</span><button id="follow" hidden>Zurück zu Live</button><small id="source"></small></h2>
+    <div id="values"></div>
+    <p class="hint" id="locationHint"></p>
+  </section>
+  <section id="highlights">
+    <h2>Highlights <small>Antippen zum Ansehen</small></h2>
+    <div id="peaks"></div>
+    <div id="markers"></div>
+    <div id="intervals" hidden>
+      <h3>Abschnitte vergleichen</h3>
+      <div id="compare"></div>
+      <p class="hint">RMS ist die mittlere Stärke der linearen Beschleunigung. Ein kleinerer Wert bedeutet weniger Bewegung am Gerät.</p>
+    </div>
+    <p class="hint" id="peakHint"></p>
+  </section>
+</div>
+
+<div id="instruments" class="view" hidden>
 <style>
 .hb{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
 .seg{display:flex;background:var(--bg);border-radius:12px;padding:3px;gap:2px}
@@ -51,11 +117,6 @@ header b{font-size:22px;font-weight:700}
 .seg button[aria-pressed=true]{background:var(--ln);color:var(--ink)}
 .adiw{position:relative;max-width:420px;margin:0 auto}
 #adi{aspect-ratio:1}
-#go{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:12px;padding:22px;background:rgba(10,14,19,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-radius:16px}
-#go p{margin:0;max-width:30ch;color:#c8d2dd}
-#go[hidden]{display:none}
-.pri{background:var(--cy);color:#04222a;min-height:52px;padding:0 28px;font-size:17px;border-radius:14px}
-.ghost{background:none;color:var(--cy);min-height:44px}
 #err{color:#ffb4b4;font-size:14px}
 </style>
 <section>
@@ -66,12 +127,6 @@ header b{font-size:22px;font-weight:700}
   </div>
   <div class="adiw">
     <canvas id="adi" aria-label="Künstlicher Horizont mit Kompassrose"></canvas>
-    <div id="go">
-      <p>Gyroskop, Beschleunigungssensor, Kompass und GPS werden live zu einem Bild kombiniert.</p>
-      <button id="start" class="pri">Sensoren starten</button>
-      <button id="demo" class="ghost">Demo mit simulierten Daten</button>
-      <p id="err" role="alert"></p>
-    </div>
   </div>
   <div class="row">
     <div><div class="v" id="vRoll">–</div><div class="l">Rollen</div></div>
@@ -107,7 +162,7 @@ header b{font-size:22px;font-weight:700}
     <div><div class="v" id="vDr">–</div><div class="l">ohne GPS m</div></div>
     <div><div class="v" id="vSig">–</div><div class="l">Position ± m</div></div>
   </div>
-  <p class="hint">Das Display bleibt während der Messung an. Im Hintergrund pausiert iOS jede Web-App, dann ruht auch die Messung.</p>
+  <p class="hint">Lass die App während der Messung im Vordergrund. Bei gesperrtem Display oder im Hintergrund kann die Messung pausieren.</p>
 </section>
 
 <style>
@@ -160,6 +215,15 @@ input[type=range]{width:100%;height:44px;accent-color:var(--cy);margin:0}
   </div>
 </section>
 
+</div>
+<div id="frequency" class="view" hidden>
+<section id="waterfall">
+  <h2>Spektrogramm <small>Letzte 24 Sekunden</small></h2>
+  <canvas id="water" aria-label="Frequenz über der Zeit. Antippen, um den Messwert abzulesen." tabindex="0"></canvas>
+  <div class="scale"><span>0,001</span><i></i><span>10 m/s²</span><span>logarithmisch</span></div>
+  <p id="waterRead"></p>
+  <p class="hint">Waagerechte Linien zeigen gleichbleibende Frequenzen. Tippe auf eine Stelle, um Frequenz und Amplitude abzulesen.</p>
+</section>
 <style>
 .snd{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
 #sndBtn{display:inline-flex;align-items:center;gap:8px;padding:0 16px}
@@ -182,6 +246,8 @@ input[type=range]{width:100%;height:44px;accent-color:var(--cy);margin:0}
   </div>
 </section>
 
+</div>
+<div id="library" class="view" hidden>
 <style>
 .ri{border-top:1px solid var(--ln)}
 .ri:first-child{border-top:0}
@@ -201,6 +267,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--cy);margin:0}
   <div id="recs"><p class="empty">Wird geladen …</p></div>
   <label class="imp"><input id="imp" type="file" accept=".csv,text/csv" hidden>Rohdaten-CSV importieren</label>
 </section>
+</div>
 </main>
 
 <style>
@@ -218,11 +285,11 @@ nav button{min-height:46px;font-size:15px;padding:0 8px;white-space:nowrap;displ
 #toast{position:fixed;left:0;right:0;margin:0 auto;width:max-content;bottom:calc(88px + env(safe-area-inset-bottom));background:#223040;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
 </style>
-<nav>
+<nav hidden>
   <div id="navLive">
     <button id="rec" aria-pressed="false">● Aufnahme</button>
-    <button id="toList">Aufnahmen</button>
-    <button id="reset">Reset</button>
+    <button id="mark"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22V4c5-5 9 4 15-1v11c-6 5-10-4-15 1"/></svg>Marke</button>
+    <button id="reset"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/></svg>Reset</button>
   </div>
   <div id="navPlay" hidden>
     <button id="pp" aria-label="Pause"></button>
@@ -233,10 +300,12 @@ nav button{min-height:46px;font-size:15px;padding:0 8px;white-space:nowrap;displ
 </nav>
 <div id="toast" role="status"></div>
 
+<script src="telemetry.js"></script>
+<script src="studio.js"></script>
 <script>
 {
 const G=9.80665,D=Math.PI/180,RE=6371008.8,F=15,N=256,SH=600,NP=6,$=id=>document.getElementById(id);
-const C={ink:'#e9eef4',dim:'#8796a7',ln:'#223040',cy:'#3fd3e3',mg:'#e65ad8',am:'#ffb21e',sky:'#3a86d4',gnd:'#8a5a2c',ring:'#0d131a'};
+const C={ink:'#e9eef4',dim:'#8796a7',ln:'#223040',cy:'#54e6d1',mg:'#e65ad8',am:'#ffb21e',sky:'#3a86d4',gnd:'#8a5a2c',ring:'#0d131a'};
 const FONT='-apple-system,system-ui,"Segoe UI",Roboto,sans-serif';
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -250,7 +319,8 @@ const adiff=(a,b)=>((a-b+540)%360)-180;
 const clamp=(x,a,b)=>x<a?a:x>b?b:x;
 const ok=x=>x!=null&&isFinite(x);
 const nz=x=>ok(x)?x:null;
-const fmt=(x,d=0)=>{if(!ok(x))return'–';x=Math.round(x*10**d)/10**d;if(x===0)x=0;return x.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d})};
+const formats=[];
+const fmt=(x,d=0)=>{if(!ok(x))return'–';x=Math.round(x*10**d)/10**d;if(x===0)x=0;return (formats[d]??=new Intl.NumberFormat('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d})).format(x)};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hms=s=>{s=Math.max(0,Math.round(s||0));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
 const distT=m=>m>=1000?fmt(m/1000,2)+' km':fmt(m)+' m';
@@ -276,17 +346,17 @@ function fresh(){return{
   u:[0,1,0],ug:[0,1,0],ua:[0,1,0],uaP:null,bias:[0,0,0],stillT:0,trust:1,
   ori:null,comp:null,compP:null,compAcc:null,head:null,yawG:0,
   lin:[0,0,0],along:0,lat:0,av:0,wAvg:0,
-  lp:0,armed:true,lastStep:-9,steps:0,stepT:[],cad:0,
+  lp:0,armed:true,lastPulse:-9,steps:0,stepT:[],cad:0,
   speed:null,course:null,alt:null,acc:null,gpsT:-1e9,prev:null,
   peak:0,env:new Float32Array(36),trail:[],gScale:0.5,
   roll:0,pitch:0,rms:0,fdom:null,adom:null,kdom:-1,still:false,stillS:0,state:null,stateC:null,stateT:'',
   bx:new Float32Array(N),by:new Float32Array(N),bz:new Float32Array(N),bi:0,bfill:0,
   sA:new Float32Array(SH),sG:new Float32Array(SH),sF:new Float32Array(SH),si:0,scnt:0,
   spec:new Float32Array(N/2),specOK:false,specNew:true,peaks:[],peakV:0,
-  nav:freshNav()}}
+  water:Telemetry.history(),spin:null,nav:freshNav()}}
 function freshNav(){return{o:null,on:false,pe:0,pn:0,ve:0,vn:0,a:0,b:0,c:0,yaw:0,goodT:-1e9,rej:0,
-  dist:0,dDr:0,moveT:0,asc:0,altF:null,altRef:null,stride:0.7,strideN:0,track:[],raw:[],trT:-1e9}}
-let S=fresh();
+  dist:0,dDr:0,moveT:0,asc:0,altF:null,altT:-Infinity,altRef:null,stride:0.7,strideN:0,track:[],raw:[],trT:-1e9}}
+let S=fresh(), liveLog=Telemetry.create();
 const A={mode:'idle',base:'idle',rec:false,recId:0,recT0:0,recI:0,recM:[],recG:[],play:null,list:null,openId:null,cache:null,sure:null,drag:false};
 
 function euler(u){const r=dot(u,FR.R),f=dot(u,FR.F),up=dot(u,FR.U);return[Math.atan2(-r,up)/D,Math.atan2(f,Math.hypot(r,up))/D]}
@@ -296,8 +366,11 @@ const speedNow=()=>S.t-S.gpsT<5&&ok(S.speed)?S.speed:null;
 function step(dt,aig,wr,al){
   const n=len(aig);if(n<0.5)return;
   // Vorzeichen der Beschleunigung gegen die Lage aus deviceorientation prüfen (iOS/Android verschieden)
+  const oldSign=S.s;
   if(S.ori){S.sAcc=S.sAcc*0.98+dot(aig,S.ori)/n;S.s=S.sAcc<0?-1:1}
   const a=sc(aig,S.s),ua=sc(a,1/n);
+  // Auch bei flach liegendem Gerät ohne linearen Sensor keinen Startstoß erfinden.
+  if(!S.n||oldSign!==S.s){S.u=ua.slice();S.ug=ua.slice()}
   // Vorzeichen des Gyroskops gegen die Änderung des Schwerevektors prüfen
   if(S.uaP&&len(wr)>0.4&&Math.abs(n-G)<1.5){S.gC=S.gC*0.995+dot(sub(ua,S.uaP),sc(crs(S.uaP,wr),dt));if(Math.abs(S.gC)>0.004)S.gs=S.gC<0?-1:1}
   S.uaP=ua;
@@ -305,6 +378,7 @@ function step(dt,aig,wr,al){
   const still=len(wr)<0.06&&Math.abs(n-G)<0.08;S.stillT=still?S.stillT+dt:0;
   if(S.stillT>1)for(let i=0;i<3;i++)S.bias[i]+=(wr[i]-S.bias[i])*0.02;
   const w=sc(sub(wr,S.bias),S.gs);
+  S.spin=len(w)/D;
   // Prädiktion: Erd-Hochvektor im Geräterahmen dreht mit −ω
   S.u=nrm(add(S.u,sc(crs(S.u,w),dt)));
   S.ug=nrm(add(S.ug,sc(crs(S.ug,w),dt)));
@@ -330,7 +404,12 @@ function step(dt,aig,wr,al){
   S.bx[S.bi]=lin[0];S.by[S.bi]=lin[1];S.bz[S.bi]=lin[2];S.bi=(S.bi+1)%N;if(S.bfill<N)S.bfill++;
   // Schritte: Peaks der vertikalen Beschleunigung (Tiefpass ~4 Hz)
   S.lp+=(av-S.lp)*(dt/(0.04+dt));
-  if(S.armed&&S.lp>1.1&&S.t-S.lastStep>0.28&&!(S.speed>5.5)){S.steps++;S.lastStep=S.t;S.stepT.push(S.t);S.armed=false}
+  if(S.armed&&S.lp>1.1){
+    // Abstand zum letzten Impuls, auch wenn dieser kein Schritt war.
+    // Sonst zählt z. B. jede zweite Welle einer 7-Hz-Vibration als Schritt.
+    if(S.t-S.lastPulse>0.28&&!(speedNow()>5.5)){S.steps++;S.stepT.push(S.t)}
+    S.lastPulse=S.t;S.armed=false;
+  }
   if(S.lp<0)S.armed=true;
   while(S.stepT.length&&S.t-S.stepT[0]>8)S.stepT.shift();
   // G-G-Hüllkurve und Spur
@@ -361,6 +440,8 @@ function spectrum(fs){
     for(let i=0;i<N;i++){re[i]=(b[(S.bi+i)%N]-mu)*(0.5-0.5*Math.cos(2*Math.PI*i/(N-1)));im[i]=0}
     fft();for(let k=0;k<N/2;k++)sp[k]+=re[k]*re[k]+im[k]*im[k]}
   let kb=-1;for(let k=0;k<N/2;k++){sp[k]=Math.sqrt(sp[k])*4/N;if(k*fs/N>=0.5&&(kb<0||sp[k]>sp[kb]))kb=k}
+  if(kb<0)return;
+  Telemetry.pushSpectrum(S.water,S.t,fs,sp);
   S.kdom=kb;S.fdom=kb*fs/N;S.adom=sp[kb];S.specOK=true;S.specNew=true;
   // Spitzen für den Ton: lokale Maxima ab 0,5 Hz, höchstens 24 dB unter der stärksten, Frequenz parabolisch interpoliert
   const pk=[],amax=sp[kb]||0;
@@ -387,7 +468,7 @@ function sndInit(){
 function sndToggle(){
   if(!snd.ctx&&!sndInit())return toast('Dieser Browser kann keine Töne erzeugen');
   snd.on=!snd.on;
-  if(snd.on){snd.ctx.resume();snd.ver=-1;if(A.mode==='idle')toast('Ton ist an: Er setzt ein, sobald Daten laufen')}
+  if(snd.on){snd.ctx.resume();snd.ver=-1;if(A.mode==='idle')toast('Ton startet mit der Messung oder der Demo')}
   else snd.master.gain.setTargetAtTime(0,snd.ctx.currentTime,0.05);
   paintSnd();S.specNew=true;
 }
@@ -414,7 +495,7 @@ function analyse(){
   const fs=S.hz||60,m=Math.min(S.bfill,Math.round(fs));let ss=0;
   for(let i=1;i<=m;i++){const j=(S.bi-i+N)%N;ss+=S.bx[j]**2+S.by[j]**2+S.bz[j]**2}
   S.rms=m?Math.sqrt(ss/m):0;
-  if(S.bfill===N&&!S.fast)spectrum(fs);
+  if(S.bfill===N&&(!S.fast||S.t>=S.fftFrom))spectrum(fs);
   const st=S.stepT;S.cad=st.length>=4&&S.t-st[st.length-1]<1.6?(st.length-1)/(st[st.length-1]-st[0])*60:0;
   const v=speedNow(),quiet=S.rms<0.12&&S.wAvg<0.15&&S.cad===0&&!(v>0.8);
   S.stillS=quiet?S.stillS+0.25:0;S.still=S.stillS>=2;
@@ -493,7 +574,7 @@ function navFix(lat,lon,acc,alt,altAcc,spd,hdg){
   v.raw.push([e,n]);if(v.raw.length>20000)thin(v.raw);
   if(acc<=30)v.goodT=S.t;
   if(acc<=20&&ok(spd)&&spd>0.5&&spd<4.5&&S.cad>=50){const s=clamp(spd/(S.cad/60),0.3,2.2);v.stride+=(s-v.stride)*(v.strideN<10?0.3:0.08);v.strideN++}
-  if(ok(alt)&&!(altAcc>25)){v.altF=v.altF==null?alt:v.altF+(alt-v.altF)*0.25;if(v.altRef==null)v.altRef=v.altF;
+  if(ok(alt)&&!(altAcc>25)){v.altT=S.t;v.altF=v.altF==null?alt:v.altF+(alt-v.altF)*0.25;if(v.altRef==null)v.altRef=v.altF;
     const dh=v.altF-v.altRef;if(dh>3){v.asc+=dh;v.altRef=v.altF}else if(dh<-3)v.altRef=v.altF}
   trackPt();
 }
@@ -505,12 +586,15 @@ function trackPt(){const v=S.nav;v.trT=S.t;const md=S.t-v.goodT<3?1:0,L=v.track[
 /* ---------- Live-Quellen ---------- */
 function onMotion(e){
   if(A.mode!=='live')return;
-  const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;
+  const g=e.accelerationIncludingGravity;if(!g||!ok(g.x)||!ok(g.y)||!ok(g.z))return;
   const ts=e.timeStamp/1000,dt=S.lastTs?clamp(ts-S.lastTs,0.002,0.1):1/60;S.lastTs=ts;S.t+=dt;
   const r=e.rotationRate||{},w=[(r.beta||0)*D,(r.gamma||0)*D,(r.alpha||0)*D];
-  const ac=e.acceleration,al=ac&&ac.x!=null?[ac.x,ac.y,ac.z]:null,aig=[g.x,g.y,g.z];
-  if(A.rec)recM(aig,w,al);
+  const ac=e.acceleration,al=ac&&ok(ac.x)&&ok(ac.y)&&ok(ac.z)?[ac.x,ac.y,ac.z]:null,aig=[g.x,g.y,g.z];
+  const hasGyro=r.alpha!=null||r.beta!=null||r.gamma!=null;
+  if(A.rec)recM(aig,hasGyro?w:[NaN,NaN,NaN],al);
   step(dt,aig,w,al);
+  if(!hasGyro)S.spin=null;
+  Telemetry.sample(liveLog,S);
 }
 function onOri(e){
   if(A.mode!=='live'||e.beta==null)return;
@@ -562,16 +646,20 @@ addEventListener('pagehide',()=>{if(A.rec)flush()});
 const sum=r=>({dur:r.dur,n:r.n,gn:r.gn,dist:r.dist,dDr:r.dDr,moveT:r.moveT,asc:r.asc,steps:r.steps});
 async function startRec(){
   if(A.mode==='play')return toast('Während der Wiedergabe nicht möglich');
-  if(A.mode==='idle')return toast('Erst die Sensoren starten');
-  A.rec=true;A.recId=Date.now();A.recT0=S.t;A.recI=0;A.recM=[];A.recG=[];paintRec();
+  if(A.mode==='idle'||!S.n)return toast('Warte auf die ersten Messwerte');
+  A.rec=true;A.recMarks=[];A.recId=Date.now();A.recT0=S.t;A.recI=0;A.recM=[];A.recG=[];paintRec();
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-  await Store.meta({id:A.recId,start:A.recId,dur:0,dist:0,open:true});renderList();
+  await persistOpen();renderList();
+}
+function persistOpen(){
+  return Store.meta({id:A.recId,start:A.recId,dur:0,dist:0,open:true,marks:A.recMarks.slice(),demo:A.mode==='demo'});
 }
 async function stopRec(){
-  const id=A.recId;A.rec=false;paintRec();await flush();
-  const d=await Store.load(id);A.recId=0;
+  const id=A.recId,marks=A.recMarks,demo=A.mode==='demo';
+  A.rec=false;$('rec').disabled=true;paintRec();await flush();
+  const d=await Store.load(id);A.recId=0;$('rec').disabled=false;
   if(!d.m.length){await Store.del(id);renderList();return toast('Die Aufnahme war leer')}
-  const res=processAll(d,false),r={id,start:id,open:false,...sum(res)};
+  const res=processAll(d,false),r={id,start:id,open:false,marks,demo,...sum(res)};
   await Store.meta(r);await renderList();toast(`Gespeichert: ${hms(res.dur)} · ${distT(res.dist)}`);
 }
 async function finalizeOpen(){
@@ -588,44 +676,65 @@ function feedOne(m,g,st){
   const dt=st.i?clamp(t-m[o-F],0.002,0.1):1/60;S.t=t;
   S.ori=isNaN(m[o+10])?null:[m[o+10],m[o+11],m[o+12]];
   S.comp=isNaN(m[o+13])?null:m[o+13];S.compAcc=isNaN(m[o+14])?null:m[o+14];
-  step(dt,[m[o+1],m[o+2],m[o+3]],[m[o+4],m[o+5],m[o+6]],isNaN(m[o+7])?null:[m[o+7],m[o+8],m[o+9]]);
+  const hasGyro=ok(m[o+4])&&ok(m[o+5])&&ok(m[o+6]);
+  step(dt,[m[o+1],m[o+2],m[o+3]],hasGyro?[m[o+4],m[o+5],m[o+6]]:[0,0,0],isNaN(m[o+7])?null:[m[o+7],m[o+8],m[o+9]]);
+  if(!hasGyro)S.spin=null;
   st.i++;return t;
 }
 function rowOf(){const v=S.nav,ll=v.on?toLL(v.pe,v.pn):[null,null];
   return[S.t,S.roll,S.pitch,S.head,S.comp,S.along/G,S.lat/G,S.av,S.rms,S.steps,S.cad,speedNow(),S.course,v.dist,v.on?(S.t-v.goodT<3?'gps':'dr'):'',ll[0],ll[1],v.altF,v.on?Math.sqrt(v.a):null,S.state||'']}
-function processAll(d,collect){               // ganze Aufnahme ohne Anzeige durchrechnen (für Liste und Export)
+function processAll(d,collect,marks=[]){               // ganze Aufnahme ohne Anzeige durchrechnen (für Liste und Export)
   const saved=S;S=fresh();S.fast=true;
-  const m=d.m,g=d.g,n=m.length/F,st={i:0,gi:0},rows=[];let next=0;
+  const m=d.m,g=d.g,n=m.length/F,st={i:0,gi:0},rows=[],log=collect?Telemetry.create():null;let next=0;
   try{
-    while(st.i<n){const t=feedOne(m,g,st);if(collect&&t>=next){next=t+0.05;rows.push(rowOf())}}
+    let mi=0;
+    while(st.i<n){
+      // Marken haben die Zeit des letzten Sensorsamples. Die Float32-Zeiten
+      // im Rohdatenblock und in der Metadatenliste gleich runden.
+      if(log)while(mi<marks.length && Math.fround(marks[mi])<m[st.i*F]){
+        Telemetry.mark(log,S);mi++;
+      }
+      const t=feedOne(m,g,st);
+      if(log)Telemetry.sample(log,S);
+      if(collect&&t>=next){next=t+0.05;rows.push(rowOf())}
+    }
+    if(log && mi<marks.length && marks[mi]<=S.t+0.001)Telemetry.mark(log,S);
     const v=S.nav;
-    return{n,gn:g.length,dur:n?m[(n-1)*F]:0,dist:v.dist,dDr:v.dDr,moveT:v.moveT,asc:v.asc,steps:S.steps,rows,track:v.track,o:v.o};
+    return{n,gn:g.length,dur:n?m[(n-1)*F]:0,dist:v.dist,dDr:v.dDr,moveT:v.moveT,asc:v.asc,steps:S.steps,rows,log,track:v.track,o:v.o};
   }finally{S=saved}
 }
 function feedTo(T){
   const P=A.play,m=P.d.m,g=P.d.g;
-  if(T<P.pt){let cp=null;for(const c of P.cps)if(c.t<=T)cp=c;
+  if(T<P.pt){let cp=null;for(const c of P.cps)if(c.t<=T-26)cp=c;
     if(cp){S=structuredClone(cp.S);P.i=cp.i;P.gi=cp.gi;P.pt=cp.t}else{S=fresh();P.i=0;P.gi=0;P.pt=0}redraw()}
-  const fast=T-P.pt>1.5;S.fast=fast;
+  const fast=T-P.pt>1.5;S.fast=fast;S.fftFrom=T-26;
   while(P.i<P.n&&m[P.i*F]<=T){const t=feedOne(m,g,P);
     if(t>=60*(P.cps.length+1)){S.fast=false;P.cps.push({t,i:P.i,gi:P.gi,S:structuredClone(S)});S.fast=fast}}
-  P.pt=T;if(fast){S.fast=false;analyse()}
+  P.pt=T;S.fast=false;
 }
 const PLAY='<svg viewBox="0 0 24 24" width="24" height="24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>';
 const PAUSE='<svg viewBox="0 0 24 24" width="24" height="24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z" fill="currentColor"/></svg>';
 function paintPP(){const p=A.play&&!A.play.paused;$('pp').innerHTML=p?PAUSE:PLAY;$('pp').setAttribute('aria-label',p?'Pause':'Abspielen')}
-function startPlay(meta,d){
+function startPlay(meta,d,log){
   if(A.rec)return toast('Erst die Aufnahme beenden');
   const n=d.m.length/F;if(!n)return toast('Diese Aufnahme ist leer');
-  if(A.mode!=='play')A.base=A.mode;
+  if(A.mode==='live'&&!S.n)return toast('Warte auf die ersten Messwerte');
+  if(A.mode!=='play'){
+    A.base=A.mode;
+    A.suspended={s:S,log:liveLog};
+    if(A.base==='live')unwatch();
+  }
   A.mode='play';S=fresh();redraw();
-  A.play={meta,d,n,i:0,gi:0,pt:0,t:0,dur:d.m[(n-1)*F],speed:1,paused:false,cps:[]};
-  $('go').hidden=true;$('navLive').hidden=true;$('navPlay').hidden=false;$('spd').textContent='1×';paintPP();
+  A.drag=false;A.play={meta,d,log:log||processAll(d,true,meta.marks).log,n,i:0,gi:0,pt:0,t:0,dur:d.m[(n-1)*F],speed:1,paused:false,cps:[]};
+  studio.reset();studio.show('trail');$('navLive').hidden=true;$('navPlay').hidden=false;$('spd').textContent='1×';paintPP();
   scrollTo({top:0,behavior:'smooth'});
 }
 function stopPlay(){
-  A.mode=A.base;A.play=null;S=fresh();redraw();
-  $('navLive').hidden=false;$('navPlay').hidden=true;if(A.mode==='idle')$('go').hidden=false;
+  A.mode=A.base;A.play=null;A.drag=false;
+  S=A.suspended.s;liveLog=A.suspended.log;A.suspended=null;
+  if(A.mode==='live'){S.lastTs=0;watch()}
+  studio.reset();
+  $('navLive').hidden=false;$('navPlay').hidden=true;
 }
 function playTick(dtw){
   const P=A.play;if(P.paused||A.drag)return;
@@ -641,13 +750,13 @@ function derivedCSV(res){
   return head+'\n'+res.rows.map(r=>r.map(f).join(',')).join('\n')+'\n';
 }
 function rawCSV(d,meta){
-  const m=d.m,g=d.g,n=m.length/F,out=[`# Sensorfusion Rohdaten v1; start=${new Date(meta.start).toISOString()}`,
+  const m=d.m,g=d.g,n=m.length/F,out=[`# Sensorfusion Rohdaten v1; start=${new Date(meta.start).toISOString()}; marks=${(meta.marks||[]).join('|')}; demo=${meta.demo?1:0}`,
     'type,t_s,ax,ay,az,wx_rad_s,wy_rad_s,wz_rad_s,lx,ly,lz,ox,oy,oz,compass_deg,compass_acc_deg,lat,lon,acc_m,alt_m,alt_acc_m,speed_ms,course_deg'];
   const f=x=>isNaN(x)?'':String(Math.round(x*1e5)/1e5),q=x=>x==null?'':String(x);
   const gRow=r=>`G,${f(r[0])}${','.repeat(15)}${r[1].toFixed(7)},${r[2].toFixed(7)},${q(r[3])},${q(r[4])},${q(r[5])},${q(r[6])},${q(r[7])}`;
   let gi=0;
   for(let i=0;i<n;i++){const o=i*F;while(gi<g.length&&g[gi][0]<=m[o])out.push(gRow(g[gi++]));
-    let s='M';for(let k=0;k<F;k++)s+=','+f(m[o+k]);out.push(s+','.repeat(7))}
+    let s='M,'+m[o];for(let k=1;k<F;k++)s+=','+f(m[o+k]);out.push(s+','.repeat(7))}
   while(gi<g.length)out.push(gRow(g[gi++]));
   return out.join('\n')+'\n';
 }
@@ -665,19 +774,28 @@ function shareText(name,text,type){
 function download(file){const a=document.createElement('a'),u=URL.createObjectURL(file);a.href=u;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 async function importCSV(file){
   toast('Wird eingelesen …');
-  const txt=await file.text(),mm=[],g=[];let start=null;
+  const txt=await file.text(),mm=[],g=[];let start=null,marks=[],demo=false;
   const num=s=>s===''||s==null?null:Number(s);
   for(const L of txt.split(/\r?\n/)){
     if(!L)continue;
-    if(L[0]==='#'){const s=L.match(/start=([^;\s]+)/);if(s&&Date.parse(s[1]))start=Date.parse(s[1]);continue}
+    if(L[0]==='#'){const s=L.match(/start=([^;\s]+)/);if(s&&Date.parse(s[1]))start=Date.parse(s[1]);
+      const list=L.match(/marks=([0-9.e+|\-]+)/);
+      if(list)marks=list[1].split('|').map(Number).filter(t=>Number.isFinite(t)&&t>=0);
+      demo=L.includes('demo=1');continue}
     const c=L.split(',');
     if(c[0]==='M'&&c.length>=16)for(let k=1;k<=15;k++)mm.push(c[k]===''?NaN:Number(c[k]));
     else if(c[0]==='G'&&c.length>=23&&c[16]!=='')g.push([Number(c[1]),Number(c[16]),Number(c[17]),num(c[18]),num(c[19]),num(c[20]),num(c[21]),num(c[22])]);
   }
   if(!mm.length)return toast('Keine Rohdaten in dieser Datei');
-  const m=new Float32Array(mm),id=Date.now(),res=processAll({m,g},false);
+  const m=new Float32Array(mm),id=Date.now();
+  for(let i=0;i<m.length;i+=F){
+    if(!ok(m[i])||m[i]<0||(i&&m[i]<m[i-F])||!ok(m[i+1])||!ok(m[i+2])||!ok(m[i+3]))
+      return toast('Ungültige Zeit oder Beschleunigung in der Datei');
+  }
+  marks.sort((a,b)=>a-b);
+  const res=processAll({m,g},false);
   await Store.chunk(id,0,m,g);
-  await Store.meta({id,start:start||id,name:file.name.replace(/\.csv$/i,''),open:false,...sum(res)});
+  await Store.meta({id,start:start||id,marks:marks.filter(t=>t<=res.dur+0.001),demo,name:file.name.replace(/\.csv$/i,''),open:false,...sum(res)});
   await renderList();toast(`Importiert: ${hms(res.dur)} · ${distT(res.dist)}`);
 }
 
@@ -685,13 +803,13 @@ async function importCSV(file){
 async function renderList(){A.list=await Store.list();paint()}
 function paint(){
   const el=$('recs'),L=A.list||[];
-  if(!L.length){el.innerHTML='<p class="empty">Noch keine Aufnahme. Tippe unten auf „● Aufnahme“. Gespeichert werden alle Rohdaten, damit die Wiedergabe jede Anzeige exakt neu berechnet.</p>';return}
+  if(!L.length){el.innerHTML='<p class="empty">Noch keine Aufnahme. Starte unter „Spur“ die Sensoren oder die Demo und tippe auf „● Aufnahme“.</p>';return}
   el.innerHTML=L.map(r=>{
     const live=A.rec&&r.id===A.recId,open=A.openId===r.id,c=A.cache&&A.cache.id===r.id?A.cache:null,busy=!c||c.busy;
     const meta=live?'Aufnahme läuft …':r.open?'wird abgeschlossen …':`${hms(r.dur)} · ${distT(r.dist||0)}${r.asc>=1?' · ↑ '+fmt(r.asc)+' m':''}`;
     const acts=busy?'<span class="busy">Wird berechnet …</span>':
       `<button class="pl" data-act="play" data-id="${r.id}">Abspielen</button><button data-act="csv" data-id="${r.id}">CSV</button><button data-act="raw" data-id="${r.id}">Rohdaten</button><button data-act="gpx" data-id="${r.id}">GPX</button><button class="dl${A.sure===r.id?' sure':''}" data-act="del" data-id="${r.id}">${A.sure===r.id?'Wirklich löschen?':'Löschen'}</button>`;
-    return`<div class="ri"><button class="rh" data-act="open" data-id="${r.id}"${live?' disabled':''} aria-expanded="${open}"><span class="rt">${esc(r.name||when(r.start))}</span><span class="rm">${esc(meta)}</span></button>${open&&!live?`<div class="ra">${acts}</div>`:''}</div>`}).join('');
+    return`<div class="ri"><button class="rh" data-act="open" data-id="${r.id}"${live?' disabled':''} aria-expanded="${open}"><span class="rt">${esc((r.demo?'Demo · ':'')+(r.name||when(r.start)))}</span><span class="rm">${esc(meta)}</span></button>${open&&!live?`<div class="ra">${acts}</div>`:''}</div>`}).join('');
 }
 async function openRow(r){
   if(A.openId===r.id){A.openId=null;return paint()}
@@ -699,7 +817,7 @@ async function openRow(r){
   if(A.cache&&A.cache.id===r.id&&!A.cache.busy)return paint();
   A.cache={id:r.id,busy:true};paint();
   await new Promise(res=>setTimeout(res,40));
-  const d=await Store.load(r.id),res=processAll(d,true);
+  const d=await Store.load(r.id),res=processAll(d,true,r.marks);
   if(r.open||Math.abs((r.dist||0)-res.dist)>0.5){Object.assign(r,sum(res),{open:false});Store.meta(r)}
   if(!A.cache||A.cache.id!==r.id)return;
   A.cache={id:r.id,d,res};paint();
@@ -711,7 +829,7 @@ $('recs').addEventListener('click',async e=>{
   const c=A.cache&&A.cache.id===id&&!A.cache.busy?A.cache:null;
   if(act==='open')openRow(r);
   else if(!c)return;
-  else if(act==='play')startPlay(r,c.d);
+  else if(act==='play')startPlay(r,c.d,c.res.log);
   else if(act==='csv')shareText(baseName(r)+'.csv',derivedCSV(c.res),'text/csv');
   else if(act==='raw')shareText(baseName(r)+'-roh.csv',rawCSV(c.d,r),'text/csv');
   else if(act==='gpx'){if(!c.res.track.length)return toast('Diese Aufnahme hat keine GPS-Daten');shareText(baseName(r)+'.gpx',gpx(c.res,r),'application/gpx+xml')}
@@ -821,7 +939,7 @@ function drawTrack(){
   if(sig===trkSig)return;trkSig=sig;
   const[x,w,h]=prep(trk),pad=26;
   if(!v.on){x.fillStyle=C.dim;x.font=`14px ${FONT}`;x.textAlign='center';x.textBaseline='middle';
-    x.fillText(A.mode==='idle'?'Startet mit den Sensoren':'Warte auf das erste GPS-Signal …',w/2,h/2);return}
+    x.fillText(A.mode==='play'?'Ohne Position':A.gpsHint||'Warte auf GPS',w/2,h/2);return}
   const T=v.track,Rw=v.raw;let x0=v.pe,x1=v.pe,y0=v.pn,y1=v.pn;
   const ext=(e,n)=>{if(e<x0)x0=e;if(e>x1)x1=e;if(n<y0)y0=n;if(n>y1)y1=n};
   for(const p of T)ext(p[0],p[1]);for(const p of Rw)ext(p[0],p[1]);
@@ -856,7 +974,7 @@ function text(){
   T('dist',nv.dist>=1000?fmt(nv.dist/1000,nv.dist<100000?2:1):fmt(nv.dist));T('distU',nv.dist>=1000?'km':'m');
   const md=!nv.on?'':S.still?'still':S.t-nv.goodT<3?'gps':'dr';
   T('navMode',{'':A.mode==='idle'?'–':'kein GPS',still:'Stillstand',gps:'GPS + Sensoren',dr:'ohne GPS: gekoppelt'}[md]);$('navMode').dataset.m=md;
-  T('distSub',A.mode==='idle'?'Startet mit den Sensoren':!nv.on?'Wartet auf das erste GPS-Signal':
+  T('distSub',!nv.on?(A.mode==='play'?'Keine Position an diesem Zeitpunkt':A.gpsHint||'Warte auf GPS'):
     `in Bewegung ${hms(nv.moveT)} · ${nv.dist>1?fmt(100*(1-nv.dDr/nv.dist)):'–'} % mit GPS-Stützung`);
   T('vAvg',nv.moveT>5?fmt(nv.dist/nv.moveT*3.6,1):'–');T('vAsc',nv.altF!=null?fmt(nv.asc):'–');T('vDr',nv.on?fmt(nv.dDr):'–');T('vSig',nv.on?fmt(Math.sqrt(Math.max(nv.a,0)),1):'–');
   // Bewegung
@@ -865,7 +983,7 @@ function text(){
   const cog=ok(S.course)&&v>1?S.course:null;T('vCog',ok(cog)?fmt(cog)+'°':'–');
   T('vDrift',ok(cog)&&ok(S.head)?fmt(adiff(cog,S.head))+'°':'–');
   if(S.state){T('sName',S.state);T('sTxt',S.stateT);$('sDot').style.background=S.stateC}
-  else{T('sName','–');T('sTxt',A.mode==='idle'?'Startet nach dem Freigeben der Sensoren':'Sammelt Daten …');$('sDot').style.background=C.dim}
+  else{T('sName','–');T('sTxt','Sammelt Daten …');$('sDot').style.background=C.dim}
   T('vLon',fmt(S.along/G,2));T('vLat',fmt(S.lat/G,2));T('vVert',fmt(S.av/G,2));T('vPeak',fmt(S.peak,2));
   T('tauV',fmt(cfg.tau,cfg.tau<1?2:1)+' s');T('vTrust',fmt(S.trust*100)+' %');
   T('vBias',fmt(len(S.bias)/D,2));T('vComp',ok(S.compAcc)&&S.compAcc>=0?fmt(S.compAcc):'–');
@@ -875,106 +993,198 @@ function text(){
     !S.specOK||!S.peaks.length?'Der Ton setzt ein, sobald gut 4 s Messdaten für das Spektrum da sind.':
     S.peaks.slice(0,3).map(p=>`${fmt(p.f,1)} Hz → ${fmt(p.f*mul)} Hz`).join(' · ')+(S.rms<0.02?' · zu schwach, unter der Hörschwelle':''));
   const st=$('st');
-  if(A.mode==='play'){const P=A.play;st.className='play';T('stT',`Wiedergabe · ${P.meta.name||when(P.meta.start)}`);
+  if(A.mode==='play'){const P=A.play;st.className='play';T('stT',P.meta.demo?'Demo · Wiedergabe':'Wiedergabe');
     T('ptime',`${hms(P.t)} / ${hms(P.dur)}`);if(!A.drag)$('seek').value=String(Math.round(P.dur?P.t/P.dur*1000:0))}
-  else if(A.rec){st.className='rec';T('stT',`Aufnahme ${hms(S.t-A.recT0)}`)}
+  else if(A.rec){st.className='rec';T('stT',(A.mode==='demo'?'Demo · ':'')+'Aufnahme '+hms(S.t-A.recT0))}
   else if(A.mode==='demo'){st.className='demo';T('stT','Demo-Daten')}
   else if(A.mode==='live'&&S.n){st.className='live';T('stT','Live · '+fmt(S.hz)+' Hz')}
   else if(A.mode==='live'){st.className='';T('stT','Warte auf Sensoren …')}
-  else{st.className='';T('stT','Bereit')}
+  else{st.className='preview';T('stT','Vorschau')}
 }
 
+const studio=createStudio({
+  $,A,state:()=>S,log:()=>A.play?.log||liveLog,
+  seekTo(t){const p=A.play;p.paused=true;p.t=Math.min(t,p.dur);feedTo(p.t);paintPP();redraw()},
+  prep,fmt,hms,distT,redraw
+});
 let lastN=-1,lastTxt=0,lastTrk=0,lastF=0;
-function redraw(){lastN=-1;trkSig='';S.specNew=true}
+function redraw(){lastN=-1;trkSig='';S.specNew=true;studio.invalidate();snd.ver=-1}
 function loop(now){
   requestAnimationFrame(loop);
   const dtw=lastF?Math.min((now-lastF)/1000,0.1):0;lastF=now;
   if(A.mode==='play'&&A.play)playTick(dtw);
   sndTick();
-  if(S.n!==lastN){lastN=S.n;drawADI();drawGG();drawStrip()}
-  if(S.specNew){S.specNew=false;drawFFT()}
-  if(now-lastTrk>250){lastTrk=now;drawTrack()}
-  if(now-lastTxt>120){lastTxt=now;text()}
+  studio.tick(now);
+  if(studio.view==='instruments'){
+    if(S.n!==lastN){lastN=S.n;drawADI();drawGG();drawStrip()}
+    if(now-lastTrk>250){lastTrk=now;drawTrack()}
+  }
+  if(studio.view==='frequency'&&S.specNew){S.specNew=false;drawFFT()}
+  if(now-lastTxt>120){lastTxt=now;text();
+    $('rec').disabled=(!S.n||!!A.recId)&&!A.rec;
+    $('mark').disabled=!S.n;
+  }
 }
 
 /* ---------- Bedienung ---------- */
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2800)}
-async function wake(){try{await navigator.wakeLock?.request('screen')}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(A.mode!=='idle')wake();if(snd.on&&snd.ctx)snd.ctx.resume()});
-
-async function start(){
-  $('err').textContent='';
+let lock=null,watchId=null,watchToken=0,demoTimer=null,timeout=null,sim;
+async function wake(){
+  if(!['live','demo'].includes(A.mode)||lock&&!lock.released)return;
   try{
-    if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function'){
-      const r=await DeviceMotionEvent.requestPermission();
-      if(r!=='granted')throw new Error('Zugriff auf Bewegung & Ausrichtung wurde abgelehnt. Schließe die App ganz, öffne sie neu und tippe auf „Erlauben“.');
-    }
-    if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){try{await DeviceOrientationEvent.requestPermission()}catch(e){}}
+    lock=await navigator.wakeLock?.request('screen');
+    if(A.mode==='idle')lock?.release();
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible')return;
+  wake();if(snd.on&&snd.ctx)snd.ctx.resume()
+});
+
+function watch(){
+  A.gpsHint='GPS deaktiviert';
+  if(!$('gps').checked)return;
+  A.gpsHint='Warte auf GPS';
+  if(!navigator.geolocation){A.gpsHint='Kein GPS verfügbar';return}
+  const token=++watchToken;
+  try{
+    watchId=navigator.geolocation.watchPosition(p=>{if(token===watchToken)onPos(p)},e=>{
+      if(token===watchToken)A.gpsHint=e.code===1?'Standort nicht freigegeben':'GPS nicht verfügbar';
+    },{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  }catch(e){A.gpsHint='GPS nicht verfügbar'}
+}
+function unwatch(){
+  watchToken++;
+  if(watchId!=null)navigator.geolocation.clearWatch(watchId);
+  watchId=null;
+}
+function newSession(mode){
+  A.mode=mode;S=fresh();liveLog=Telemetry.create();
+  studio.reset();
+}
+function endSession(){
+  if(A.rec||A.play)return;
+  clearTimeout(timeout);clearInterval(demoTimer);
+  unwatch();
+  removeEventListener('devicemotion',onMotion);
+  removeEventListener('deviceorientation',onOri);
+  removeEventListener('deviceorientationabsolute',onOri);
+  lock?.release();lock=null;
+  if(snd.on)sndToggle();
+  preview();scrollTo(0,0);
+}
+async function start(){
+  if(A.mode!=='idle')return;
+  $('err').textContent='';
+  $('start').disabled=$('demo').disabled=true;
+  try{
+    const permission=await window.DeviceMotionEvent?.requestPermission?.();
+    if(permission && permission!=='granted')throw new Error('Zugriff auf Bewegung & Ausrichtung abgelehnt. Bitte erlaube den Zugriff in den Website-Einstellungen.');
+    try{await window.DeviceOrientationEvent?.requestPermission?.()}catch(e){}
   }catch(e){$('err').textContent=e.message;return}
+  finally{$('start').disabled=$('demo').disabled=false}
+  if(A.mode!=='idle')return;
+  newSession('live');scrollTo(0,0);
   addEventListener('devicemotion',onMotion);addEventListener('deviceorientation',onOri);addEventListener('deviceorientationabsolute',onOri);
-  if(navigator.geolocation)navigator.geolocation.watchPosition(onPos,()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
-  A.mode='live';S=fresh();redraw();$('go').hidden=true;wake();
-  setTimeout(()=>{if(A.mode==='live'&&!S.n){A.mode='idle';$('go').hidden=false;
-    $('err').textContent=location.protocol!=='https:'?'Bewegungssensoren laufen nur über HTTPS. Öffne die App über ihre https-Adresse.':'Keine Bewegungsdaten empfangen. Dieses Gerät hat womöglich keine Bewegungssensoren.'}},3000);
+  watch();wake();
+  timeout=setTimeout(()=>{
+    if(A.mode==='live'&&!S.n&&!A.rec){
+      endSession();
+      $('err').textContent=!isSecureContext?'Bewegungssensoren benötigen HTTPS.':'Keine Bewegungsdaten empfangen. Prüfe die Freigabe auf deinem iPhone oder starte die Demo.';
+      $('go').scrollIntoView({block:'nearest'});
+    }
+  },4000);
 }
 
+// Die Vorschau und die laufende Demo verwenden dieselben simulierten
+// Rohdaten. Eine sinusförmige Strecke mit wechselndem Takt und kurzen Stößen.
+function demoPoint(t){
+  return [1.18*t+21*Math.sin(t/12)+6*Math.sin(t/5),.44*t+27*Math.sin(t/15-.85)+7*Math.cos(t/6+1)];
+}
+function demoSample(){
+  const dt=1/60,t=++sim.i*dt;
+  S.t+=dt;
+  const [e,n]=demoPoint(t),[e1,n1]=demoPoint(t+.1),h=wrap(Math.atan2(e1-e,n1-n)/D);
+  const speed=Math.hypot(e1-e,n1-n)*10;
+  const r=(17*Math.sin(t*.55)+4*Math.sin(t*2.3))*D,p=9*Math.sin(t*.33)*D;
+  const u=[-Math.cos(p)*Math.sin(r),Math.cos(p)*Math.cos(r),-Math.sin(p)];
+  const ud=sim.u?sc(sub(u,sim.u),1/dt):[0,0,0];
+  const w=add(crs(ud,u),sc(u,sim.u?-adiff(h,sim.h)*D/dt:0));
+  sim.u=u;sim.h=h;
+  const Fw=[0,0,-1],Fh=nrm(sub(Fw,sc(u,dot(Fw,u)))),Rh=crs(Fh,u);
+  sim.ph+=2*Math.PI*(1.55+.24*speed)*dt;
+  const ph=sim.ph;
+  const pulse=Math.exp(-(((t%61-22)/1.8)**2));
+  const strength=1.35+.24*speed**2+.65*Math.sin(t*.27)+3*pulse;
+  const vibration=.22*Math.sin(2*Math.PI*(12*t+9*Math.sin(t*.32)));
+  const av=strength*Math.sin(ph)+vibration+.13*Math.cos(t*102);
+  const fw=.8*Math.sin(ph+1),lt=1.1*Math.sin(t*.4)+.4*Math.sin(ph/2);
+  const lin=add(add(sc(u,av),sc(Fh,fw)),sc(Rh,lt)),aig=add(sc(u,G),lin);
+  S.ori=u;S.comp=wrap(h+2*Math.sin(t*7));S.compAcc=8;
+  if(A.rec)recM(aig,w,lin);
+  step(dt,aig,w,lin);Telemetry.sample(liveLog,S);
+  if(sim.i%60===0){
+    const cycle=t%240;
+    if(cycle>201&&cycle<220)return;
+    const lat=48.137,lon=11.575;
+    fix(lat+(n+Math.cos(t*3))/RE/D,lon+(e+Math.sin(t*2))/(RE*Math.cos(lat*D))/D,4,
+        312+7*Math.sin(t*.07)+4*Math.sin(t*.15),4,speed,h);
+  }
+}
+function preview(){
+  newSession('idle');A.gpsHint='';
+  sim={i:0,ph:0};
+  S.fast=true;S.fftFrom=150;
+  for(let i=0;i<180*60;i++)demoSample();
+  S.fast=false;
+}
 function demo(){
-  if(A.mode!=='idle')return;A.mode='demo';S=fresh();redraw();$('go').hidden=true;
-  const U=[0,1,0],Fw=[0,0,-1],Rw=[1,0,0],dt=1/60,lat0=48.137,lon0=11.575;let uPrev=null,h=40,t=0,pe=0,pn=0;
-  setInterval(()=>{
-    if(A.mode!=='demo')return;t+=dt;S.t+=dt;
-    const r=(22*Math.sin(t*0.55)+4*Math.sin(t*2.3))*D,p=(9*Math.sin(t*0.33))*D,hr=4*Math.sin(t*0.05)+1.5;h=wrap(h+hr*dt);
-    const u=add(add(sc(U,Math.cos(p)*Math.cos(r)),sc(Fw,Math.sin(p))),sc(Rw,-Math.cos(p)*Math.sin(r)));
-    const ud=uPrev?sc(sub(u,uPrev),1/dt):[0,0,0];uPrev=u;
-    const w=add(add(crs(ud,u),sc(u,-hr*D)),[(Math.random()-0.5)*0.02,(Math.random()-0.5)*0.02,(Math.random()-0.5)*0.02]);
-    const Fh=nrm(sub(Fw,sc(u,dot(Fw,u)))),Rh=crs(Fh,u),ph=2*Math.PI*1.8*t;
-    const av=2.4*Math.sin(ph)+0.25*Math.sin(2*Math.PI*12*t)+(Math.random()-0.5)*0.3;
-    const fw=0.9*Math.sin(ph+1)+(Math.random()-0.5)*0.2,lt=1.3*Math.sin(t*0.4)+0.4*Math.sin(ph/2);
-    const lin=add(add(sc(u,av),sc(Fh,fw)),sc(Rh,lt)),aig=add(sc(u,G),lin);
-    S.ori=u;S.comp=wrap(h+(Math.random()-0.5)*6);S.compAcc=8;
-    if(A.rec)recM(aig,w,lin);
-    step(dt,aig,w,lin);
-  },1000/60);
-  setInterval(()=>{                                         // 1-Hz-GPS mit Rauschen, alle 90 s 20 s Ausfall
-    if(A.mode!=='demo')return;
-    const v=1.4+0.12*Math.sin(t*0.2),psi=h+6;pe+=v*Math.sin(psi*D);pn+=v*Math.cos(psi*D);
-    const cyc=t%90;if(cyc>60&&cyc<80)return;
-    const ne=(Math.random()-0.5)*6+2*Math.sin(t*0.05),nn=(Math.random()-0.5)*6;
-    fix(lat0+(pn+nn)/RE/D,lon0+(pe+ne)/(RE*Math.cos(lat0*D))/D,5,312+3*Math.sin(t*0.05),4,v,wrap(psi));
-  },1000);
+  if(A.mode!=='idle')return;
+  A.mode='demo';studio.reset();wake();scrollTo(0,0);
+  demoTimer=setInterval(()=>{if(A.mode==='demo')demoSample()},1000/60);
 }
 
 function markMount(){for(const b of $('mount').children)b.setAttribute('aria-pressed',String(b.dataset.m===cfg.mount))}
 $('mount').addEventListener('click',e=>{const b=e.target.closest('button'),m=b&&b.dataset.m;if(!m)return;
-  if(m==='tare'){if(!S.n)return toast('Erst die Sensoren starten');
+  if(m==='tare'){if(!S.n||A.mode==='idle')return toast('Erst die Sensoren starten');
     const U=S.u.slice();let f=[0,0,-1];if(Math.abs(dot(f,U))>0.8)f=[0,1,0];
     cfg.U=U;cfg.F=nrm(sub(f,sc(U,dot(f,U))));toast('Aktuelle Lage ist jetzt 0°')}
-  cfg.mount=m;save();frame();S.ug=S.u.slice();S.env.fill(0);S.trail=[];markMount();redraw()});
+  cfg.mount=m;save();frame();[S.roll,S.pitch]=euler(S.u);S.ug=S.u.slice();S.env.fill(0);S.trail=[];markMount();redraw()});
 const tau=$('tau');tau.value=String(Math.log10(cfg.tau/0.05)/2);
 tau.addEventListener('input',()=>{cfg.tau=0.05*10**(2*Number(tau.value));save()});
 $('start').addEventListener('click',start);
 $('demo').addEventListener('click',demo);
-$('reset').addEventListener('click',()=>{S.steps=0;S.stepT=[];S.peak=0;S.env.fill(0);S.trail=[];S.ug=S.u.slice();S.nav=freshNav();redraw();toast('Strecke, Schritte und Spitzen zurückgesetzt')});
-function paintRec(){$('rec').setAttribute('aria-pressed',String(A.rec));$('rec').textContent=A.rec?'■ Stopp':'● Aufnahme'}
+$('reset').addEventListener('click',()=>{
+  if(A.mode==='demo')Object.assign(sim,{i:0,ph:0,u:null});
+  newSession(A.mode);toast('Messung und Marken zurückgesetzt')});
+function paintRec(){studio.show(studio.view);$('reset').disabled=A.rec;$('rec').setAttribute('aria-pressed',String(A.rec));$('rec').textContent=A.rec?'■ Stopp':'● Aufnahme'}
 $('rec').addEventListener('click',()=>{A.rec?stopRec():startRec()});
-$('toList').addEventListener('click',()=>$('secRecs').scrollIntoView({behavior:'smooth'}));
+$('mark').addEventListener('click',()=>{
+  if(!liveLog.points.length)return toast('Noch keine Messwerte');
+  if(!Telemetry.mark(liveLog,S))return;
+  if(A.rec){A.recMarks.push(S.t-A.recT0);persistOpen()}
+  studio.invalidate();
+  const part=liveLog.marks.at(-1).interval;
+  toast(part?'Abschnitt '+(liveLog.marks.length-1)+' · '+fmt(part.rms,2)+' m/s² RMS':'Marke gesetzt · Nächste Marke schließt den Abschnitt');
+});
+$('end').addEventListener('click',endSession);
 $('pp').addEventListener('click',()=>{const P=A.play;if(!P)return;
-  if(P.paused&&P.t>=P.dur){P.t=0;feedTo(0)}P.paused=!P.paused;paintPP()});
+  studio.follow();if(P.paused&&P.t>=P.dur){P.t=0;feedTo(0)}P.paused=!P.paused;paintPP()});
 $('spd').addEventListener('click',()=>{const P=A.play;if(!P)return;const L=[1,2,4,8,16,32];P.speed=L[(L.indexOf(P.speed)+1)%L.length];$('spd').textContent=P.speed+'×'});
 $('pclose').addEventListener('click',stopPlay);
 const seek=$('seek');
-seek.addEventListener('input',()=>{const P=A.play;if(!P)return;A.drag=true;P.t=Number(seek.value)/1000*P.dur;feedTo(P.t)});
+seek.addEventListener('input',()=>{const P=A.play;if(!P)return;studio.follow();A.drag=true;P.t=Number(seek.value)/1000*P.dur;feedTo(P.t)});
 seek.addEventListener('change',()=>{A.drag=false});
 $('imp').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)importCSV(f).catch(()=>toast('Datei konnte nicht gelesen werden'))});
 
 $('sndBtn').addEventListener('click',sndToggle);
 $('oct').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cfg.oct=Number(b.dataset.o);save();snd.ver=-1;paintSnd()});
-markMount();paintSnd();
-if(location.search.includes('debug')){Object.defineProperty(window,'S',{get:()=>S});window.A=A;window.snd=snd;window.dbg={processAll,startPlay,Store,feedTo,renderList,rawCSV,derivedCSV,gpx}}
+markMount();paintSnd();preview();
+if(location.search.includes('debug')){Object.defineProperty(window,'S',{get:()=>S});window.A=A;window.snd=snd;window.dbg={studio,log:()=>A.play?.log||liveLog,processAll,startPlay,Store,feedTo,renderList,rawCSV,derivedCSV,gpx}}
 addEventListener('resize',redraw);
 requestAnimationFrame(loop);
 Store.list().then(L=>{A.list=L;paint();finalizeOpen()}).catch(()=>paint());
-if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>

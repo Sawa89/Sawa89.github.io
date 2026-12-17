@@ -1,13 +1,13 @@
 {
   "name": "Sensorfusion",
   "short_name": "Fusion",
-  "description": "Lage, Kurs, Kräfte, Bewegung und Vibration aus den Sensoren des Smartphones",
+  "description": "Interaktive 3D-Spur, Lage, Kurs, Kräfte und Spektrogramm mit Aufnahme und Wiedergabe",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0a0e13",
-  "theme_color": "#0a0e13",
+  "background_color": "#080d14",
+  "theme_color": "#080d14",
   "lang": "de",
   "icons": [
     { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
