@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f8f3">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'">
+  <meta name="description" content="Berechne dein Baubudget, die monatliche Kreditrate und die Restschuld. Teste höhere Zinsen, steigende Baukosten und weniger Einkommen.">
+  <title>Hausbudget · Was kannst du dir leisten?</title>
+  <link rel="icon" type="image/svg+xml" href="./marke.svg">
+  <link rel="preload" href="./fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./layout.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+<svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3.3 10a9 9 0 1 1 1 7"/></symbol>
+  <symbol id="print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1"/></symbol>
+  <symbol id="wallet" viewBox="0 0 24 24"><path d="M20 8H5a2 2 0 0 1-.4-4L17 2v6M3 6v13a2 2 0 0 0 2 2h15V8"/><path d="M21 12h-5a2.5 2.5 0 0 0 0 5h5z"/></symbol>
+  <symbol id="house" viewBox="0 0 24 24"><path d="m2 11 10-9 10 9M5 9v12h14V9M10 21v-8h4v8"/></symbol>
+  <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+  <symbol id="arr" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-4v.5"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+  <symbol id="swap" viewBox="0 0 24 24"><path d="M3 7h17m-4-4 4 4-4 4m5 6H4m4 4-4-4 4-4"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 6l5 6 3-2 6 7"/></symbol>
+</svg>
+<header>
+ <div class="wrap top">
+  <div class="brand"><img src="./marke.svg" alt="" width="38" height="38">Hausbudget</div>
+  <div class="actions">
+   <span class="privacy"><svg aria-hidden="true"><use href="#lock"/></svg> Eingaben bleiben im Browser</span>
+   <button id="restart" class="plain" aria-label="Beispielwerte wiederherstellen" title="Beispielwerte wiederherstellen"><svg aria-hidden="true"><use href="#reset"/></svg><span>Zurücksetzen</span></button>
+   <button id="paper" class="outline" aria-label="Drucken oder als PDF sichern" title="Drucken oder als PDF sichern"><svg aria-hidden="true"><use href="#print"/></svg><span>Drucken</span></button>
+  </div>
+ </div>
+</header>
+<main class="wrap">
+ <div class="hero">
+  <div><h1>Wie viel Haus passt zu dir?</h1>
+   <p>Plane deine Baufinanzierung mit genug Spielraum für den Alltag.</p></div>
+  <img src="./zuhause.svg" alt="" width="500" height="190">
+ </div>
+ <noscript>Bitte aktiviere JavaScript für die Berechnung im Browser.</noscript>
+ <div class="work">
+  <section class="card inputs" aria-labelledby="input-title">
+   <div class="heading"><h2 id="input-title">Deine Angaben</h2><span id="mode" class="badge">Beispielwerte</span></div>
+   <div class="tabs" role="tablist" aria-label="Bereich wählen">
+    <button role="tab" id="t0" aria-controls="p0" aria-selected="true"><svg aria-hidden="true"><use href="#wallet"/></svg>Haushalt</button>
+    <button role="tab" id="t1" aria-controls="p1" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#house"/></svg>Bau &amp; Kredit</button>
+    <button role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1"><svg aria-hidden="true"><use href="#pulse"/></svg>Stresstest</button>
+   </div>
+   <form autocomplete="off" novalidate id="finances">
+    <div role="tabpanel" id="p0" aria-labelledby="t0">
+     <div class="panel-top"><h3>Pro Monat</h3><button type="button" class="link" id="switch"><svg aria-hidden="true"><use href="#swap"/></svg><span>Mit Einkommen rechnen</span></button></div>
+     <div class="fields" id="quick"></div>
+     <div class="fields" id="detail" hidden></div>
+
+     <p class="note"><svg aria-hidden="true"><use href="#info"/></svg><span id="guidance">Nutze den Monatsdurchschnitt der letzten zwölf Monate. Zu den Mehrkosten zählen höhere Nebenkosten und Rücklagen für Reparaturen.</span></p>
+     <div class="next"><button type="button" class="link jump">Ergebnis ↓</button><button type="button" class="primary" data-next="1">Weiter zu Bau &amp; Kredit <svg aria-hidden="true"><use href="#arr"/></svg></button></div>
+    </div>
+    <div role="tabpanel" id="p1" aria-labelledby="t1" hidden>
+     <div class="panel-top"><h3>Projekt und Darlehen</h3></div>
+     <div class="fields" id="project"></div>
+     <p class="note"><svg aria-hidden="true"><use href="#info"/></svg><span>Rechne mit allen Baukosten bis zum Einzug. Lass deinen Notgroschen außen vor. Ein bezahltes Grundstück trägst du mit 0 € ein.</span></p>
+     <div class="next"><button type="button" class="link jump">Ergebnis ↓</button><button type="button" class="primary" data-next="2">Weiter zum Stresstest <svg aria-hidden="true"><use href="#arr"/></svg></button></div>
+    </div>
+    <div role="tabpanel" id="p2" aria-labelledby="t2" hidden>
+     <div class="panel-top"><h3>Was wäre, wenn …?</h3></div>
+     <div class="fields" id="risks"></div>
+     <div id="stressResult">
+      <div class="stress-head"><span>Szenario</span><span>Rate</span><span>Übrig / Monat</span></div>
+      <div id="stressRows"></div>
+      <p class="sub" id="stressHint"></p>
+     </div>
+     <div class="next"><button type="button" class="link" data-next="0">Zurück zum Haushalt <svg aria-hidden="true"><use href="#arr"/></svg></button></div>
+    </div>
+    <div id="error" role="alert" hidden></div>
+   </form>
+  </section>
+  <div class="results" id="results" tabindex="-1" aria-live="polite" aria-atomic="true">
+   <section class="summary" aria-label="Finanzierung">
+    <h2>Dein Baubudget</h2>
+    <strong id="budget">–</strong>
+    <div id="planned"></div>
+    <div class="metrics">
+     <div>Kreditbedarf<b id="loan">–</b></div>
+     <div>Monatsrate<b id="payment">–</b></div>
+     <div><span id="balanceLabel">Restschuld</span><b id="balance">–</b></div>
+    </div>
+   </section>
+   <section class="card cash">
+    <div class="heading"><h2>Monatlich übrig</h2><strong id="left">–</strong></div>
+    <div class="bar" aria-hidden="true"><i id="paid"></i><i id="remaining"></i></div>
+    <div class="legend"><span><i></i><span id="rateCaption"></span></span><span><i></i><span id="restCaption"></span></span></div>
+    <p id="verdict"></p>
+    <div id="capacity"></div>
+   </section>
+  </div>
+  <div id="waiting" class="card" hidden>Bitte prüfe deine Eingaben, um dein Ergebnis zu sehen.</div>
+ </div>
+ <div id="more">
+  <section class="limits" aria-labelledby="limits-title">
+   <h2 id="limits-title">Wie viel Puffer möchtest du behalten?</h2>
+   <div class="alternatives" id="choices"></div>
+  </section>
+  <details class="card" id="schedule">
+   <summary><svg aria-hidden="true"><use href="#chart"/></svg>Tilgungsplan <span id="length"></span><svg class="chev" aria-hidden="true"><use href="#chev"/></svg></summary>
+   <div class="inside">
+    <p id="projection"></p>
+    <div id="timeline"></div>
+    <table><thead><tr><th>Jahr</th><th>Zinsen</th><th>Tilgung</th><th>Restschuld</th></tr></thead><tbody id="yearRows"></tbody></table>
+   </div>
+  </details>
+ </div>
+ <details class="card" id="help">
+  <summary><svg aria-hidden="true"><use href="#info"/></svg>So funktioniert die Rechnung<svg class="chev" aria-hidden="true"><use href="#chev"/></svg></summary>
+  <div class="inside explanation">
+   <h3>Was ist für die Rate verfügbar?</h3>
+   <p>Die Kaltmiete fällt nach dem Umzug weg. Addiere dazu die bisherige monatliche Ersparnis. Davon gehen die zusätzlichen laufenden Hauskosten und dein Wunschpuffer ab. Mehrkosten sind nur die Differenz zu bisherigen Nebenkosten plus Instandhaltung. Gib eine Ersparnis bei den Nebenkosten mit Minuszeichen ein.</p>
+   <p>Alternativ kannst du dein Haushaltsnetto erfassen. Ziehe dann über die Felder alle Ausgaben außer den bisherigen Wohnkosten und die vollständigen künftigen Hauskosten ab. Berücksichtige laufende Kredite, Altersvorsorge, jährliche Ausgaben und absehbare Veränderungen. Der Wunschpuffer soll dir nach der Rate bleiben.</p>
+   <h3>Was zählt zum Projekt?</h3>
+   <p>Berücksichtige Baupreis, Erdarbeiten, Anschlüsse, Außenanlagen, Ausstattung, Reserven und Kosten während der Bauzeit wie Miete und Bauzeitzinsen. Ein noch zu zahlender Grundstückspreis gehört inklusive Kaufnebenkosten ins Grundstücksfeld. Bei einem bereits finanzierten Grundstück gehören weiterlaufende Raten in die Haushaltsrechnung. Erfasst du dort schon die Raten, rechne die Restschuld nicht zusätzlich zum Projekt.</p>
+   <p>Ein eigenes Grundstück kann als Sicherheit dienen. Sein Wert ist kein auszahlbares Guthaben. Nutze als Eigenmittel nur das Geld, das nach Abzug des Notgroschens für den Bau bereitsteht.</p>
+   <h3>Wie entstehen die Grenzen?</h3>
+   <p>Der Kreditbedarf entspricht den Projektkosten abzüglich Eigenmitteln, mindestens 0 €. Die anfängliche Monatsrate ist der Kreditbetrag mal der Summe aus Sollzins und anfänglicher Tilgung in Prozent geteilt durch 1.200. Für das Baubudget rechnen wir von der verfügbaren Rate zurück und addieren die Eigenmittel. Es umfasst auch den noch zu zahlenden Grundstückspreis.</p>
+   <p>„Komfortabel“ lässt das 1,5-Fache des Wunschpuffers frei. „Dein Plan“ berücksichtigt den gewählten Puffer. „Ohne Puffer“ zeigt die rechnerische Grenze. Diese Varianten sind Rechenbeispiele. Unterschreitet das verfügbare Geld den Puffer bereits ohne Kredit, gibt es dafür kein passendes Budget.</p>
+   <h3>Was simuliert der Stresstest?</h3>
+   <p>Mehrkosten beziehen sich auf die Baukosten ohne Grundstück und werden zu den anfänglichen Konditionen mitfinanziert. Die Anschlussrate verteilt die Restschuld auf die verbleibenden Monate bis zum ursprünglich errechneten Tilgungsende. Der kombinierte Fall unterstellt, dass das Einkommen bei der Anschlussfinanzierung weiterhin reduziert ist. Jede Zeile zeigt den Betrag nach der jeweiligen Rate, vor Abzug des Wunschpuffers.</p>
+   <p>Die Rechnung unterstellt eine vollständige Auszahlung, gleichbleibende Monatsraten zum Monatsende und keine Sondertilgungen. Die letzte Rate kann kleiner sein. Alle angezeigten Eurobeträge sind gerundet. Beispielzinsen sind keine Live-Angebote. Die Rechnung prüft weder die Kreditwürdigkeit noch die finanzielle Situation im Ruhestand.</p>
+   <h3>Deine Daten</h3>
+   <p>Die Berechnung läuft in deinem Browser. Die Seite verschickt deine Eingaben nicht und speichert sie nicht dauerhaft. Beim normalen Neuladen erscheinen wieder Beispielwerte. Du kannst dein Ergebnis über „Drucken“ als PDF sichern.</p>
+  </div>
+ </details>
+ <div id="printValues"></div>
+ <footer><span><svg aria-hidden="true"><use href="#lock"/></svg> Deine Eingaben bleiben im Browser.</span><span>Modellrechnung ohne Finanzierungszusage</span></footer>
+</main>
+<dialog id="restartDialog" aria-labelledby="reset-title">
+ <h2 id="reset-title">Beispielwerte wiederherstellen?</h2>
+ <p>Damit gehen deine aktuellen Eingaben verloren.</p>
+ <form method="dialog"><button class="outline" value="cancel" autofocus>Abbrechen</button><button class="primary" value="reset">Zurücksetzen</button></form>
+</dialog>
+</body>
+</html>
