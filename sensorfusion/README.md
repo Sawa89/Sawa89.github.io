@@ -56,6 +56,18 @@ Synthetischer Test (300 s Gehen = 420 m, GPS-Rauschen 3 m, 30 s GPS-Ausfall): Fi
 - Lautstärke der Teiltöne nach relativer Amplitude; die Gesamtlautstärke folgt dem RMS und schnell der momentanen Beschleunigung, Schritte werden so als Puls hörbar. Unter 0,02 m/s² RMS bleibt es still.
 - Funktioniert auch bei der Wiedergabe von Aufnahmen. `navigator.audioSession.type = 'playback'` lässt den Ton auch bei aktivem Stummschalter spielen (wo iOS das unterstützt).
 
+## Musik: Lautstärke per Bewegung
+
+Der Reiter **Musik** spielt den Beispiel-Track (`beispiel.mp3`, eigenes Stück, 77 s, Endlosschleife) oder eine eigene Audiodatei über die aktuelle Ausgabe, also auch über einen verbundenen Bluetooth-Lautsprecher. Die Bewegung regelt die Lautstärke:
+
+- **Drehen:** Das iPhone flach halten und wie einen Drehknopf drehen. Der Gierwinkel aus dem Gyroskop wirkt nur bei flacher Lage, 270° entsprechen dem ganzen Bereich bis zur Obergrenze.
+- **Neigen:** Nach vorn kippen macht lauter, nach hinten leiser, bis zu 40 % pro Sekunde. Bezug ist die Lage unter **Instrumente** (aufrecht, flach oder genullt), mit ±8° Totzone.
+- **Tempo:** Grundlautstärke plus einem Anteil aus GPS-Tempo (bis 120 km/h) oder Schrittfrequenz, dazu etwas Vibration (RMS). Geglättet über etwa 1,5 s.
+- **Schütteln:** Drei kräftige Ausschläge über 1,4 g innerhalb einer Sekunde schalten stumm und wieder laut. Beim Gehen oder Laufen ist das abgeschaltet.
+- Die **Obergrenze** begrenzt jeden Modus. Die Verstärkung folgt dem Quadrat des Reglerwerts, damit die Skala sich gleichmäßiger anhört.
+
+Grenzen: Eine Web-App kann unter iOS nur ihre eigene Wiedergabe regeln. Die Systemlautstärke und Musik aus anderen Apps (Spotify, Apple Music) bleiben unberührt. Die Datei wird zum Abspielen vollständig dekodiert, deshalb gilt eine Grenze von 80 MB. Im Hintergrund oder bei gesperrtem Display pausiert iOS Ton und Sensoren.
+
 ## Weitere Technik
 
 - Komplementärfilter auf dem Schwerevektor (Gyro-Prädiktion, Beschleunigungs-Korrektur mit adaptiver Gewichtung bei ≠ 1 g).

@@ -1,7 +1,7 @@
 // Alle Teile einer Version zusammen installieren, bevor sie offline aktiv wird.
-const CACHE = 'sensorfusion-v4';
+const CACHE = 'sensorfusion-v5';
 const FILES = ['./', 'index.html', 'studio.css', 'studio.js', 'telemetry.js',
-  'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+  'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'beispiel.mp3'];
 const paths = new Set(FILES.map(file => new URL(file, self.registration.scope).pathname));
 
 self.addEventListener('install', event => {

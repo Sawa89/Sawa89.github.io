@@ -51,6 +51,7 @@ header b{font-size:22px;font-weight:700}
   <button data-view="trail"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18h10a4 4 0 0 0 0-8H8a3 3 0 0 1 0-6h10"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="4" r="2"/></svg>Spur</button>
   <button data-view="instruments"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/></svg>Instrumente</button>
   <button data-view="frequency"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4m4-8v12m5-16v20m5-15v10m4-7v4"/></svg>Spektrum</button>
+  <button data-view="music"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Musik</button>
   <button data-view="library"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9v12H3zM6 3h6l2 2h5"/></svg>Aufnahmen</button>
 </div>
 
@@ -247,6 +248,45 @@ input[type=range]{width:100%;height:44px;accent-color:var(--cy);margin:0}
 </section>
 
 </div>
+<div id="music" class="view" hidden>
+<style>
+@media (min-width:880px){#music{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.trk{display:flex;align-items:center;gap:14px}
+#mPlay{width:60px;height:60px;border-radius:50%;background:var(--cy);color:#032224;padding:0;display:grid;place-items:center;flex:none}
+.mt{display:grid;min-width:0}
+#mName{font-size:18px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mSub{font-size:13px;color:var(--dim)}
+.srcBtns{display:flex;gap:10px;margin-top:16px}
+.srcBtns>*{flex:1}
+.file{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;background:#1b2430;font-weight:600;cursor:pointer}
+#mMode{width:100%}
+#mMode button{flex:1;min-height:40px}
+#mMode [aria-pressed=true]{color:var(--cy);background:#1b343e}
+.knobw{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center;margin:16px 0 8px}
+#knob{width:150px;height:150px}
+#mHint{margin:0;font-size:14px;line-height:1.5;color:#c8d6e3}
+.sl{display:grid;grid-template-columns:7.6em minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-size:13px;color:var(--dim)}
+.sl b{color:var(--ink);text-align:right;font-weight:600}
+@media (max-width:365px){.knobw{grid-template-columns:120px minmax(0,1fr)}#knob{width:120px;height:120px}}
+</style>
+<section id="musPlayer">
+  <h2>Musik <small id="mState">Spielt über die aktuelle Audioausgabe</small></h2>
+  <div class="trk">
+    <button id="mPlay" aria-label="Abspielen"></button>
+    <div class="mt"><span id="mName">Sensorfusion Groove</span><span id="mSub">Beispiel-Track · tippe auf Abspielen</span></div>
+  </div>
+  <div class="srcBtns"><button id="mDemo">Beispiel-Track</button><label class="file"><input id="mFile" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>Eigene Datei</label></div>
+  <p class="hint">Verbinde den Bluetooth-Lautsprecher in den iPhone-Einstellungen. Stelle die iPhone-Lautstärke hoch genug, denn die App regelt nur innerhalb davon.</p>
+</section>
+<section id="musCtl">
+  <h2>Lautstärke per Bewegung</h2>
+  <div class="seg" id="mMode" role="group" aria-label="Steuerung"><button data-m="off">Aus</button><button data-m="knob">Drehen</button><button data-m="tilt">Neigen</button><button data-m="auto">Tempo</button></div>
+  <div class="knobw"><canvas id="knob" aria-label="Lautstärke"></canvas><p id="mHint"></p></div>
+  <div class="sl"><span id="mVolL">Lautstärke</span><input id="mVol" type="range" min="0" max="100" step="1" aria-label="Lautstärke"><b id="mVolV">–</b></div>
+  <div class="sl"><span>Obergrenze</span><input id="mCap" type="range" min="10" max="100" step="5" aria-label="Obergrenze der Lautstärke"><b id="mCapV">–</b></div>
+  <p class="hint">Dreimal kräftig schütteln schaltet stumm und wieder laut. Die Obergrenze gilt in jedem Modus, auch bei schneller Bewegung.</p>
+</section>
+</div>
 <div id="library" class="view" hidden>
 <style>
 .ri{border-top:1px solid var(--ln)}
@@ -327,7 +367,7 @@ const distT=m=>m>=1000?fmt(m/1000,2)+' km':fmt(m)+' m';
 const when=ms=>new Date(ms).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 
 /* ---------- Einstellungen ---------- */
-const cfg={tau:0.5,mount:'up',U:null,F:null,oct:7};
+const cfg={tau:0.5,mount:'up',U:null,F:null,oct:7,mmode:'off',mvol:0.5,mcap:0.8};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('fusion-cfg')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('fusion-cfg',JSON.stringify(cfg))}catch(e){}};
 let FR;
@@ -353,7 +393,7 @@ function fresh(){return{
   bx:new Float32Array(N),by:new Float32Array(N),bz:new Float32Array(N),bi:0,bfill:0,
   sA:new Float32Array(SH),sG:new Float32Array(SH),sF:new Float32Array(SH),si:0,scnt:0,
   spec:new Float32Array(N/2),specOK:false,specNew:true,peaks:[],peakV:0,
-  water:Telemetry.history(),spin:null,nav:freshNav()}}
+  water:Telemetry.history(),spin:null,shk:[],shkLast:-9,shkEv:0,shkEvT:-9,nav:freshNav()}}
 function freshNav(){return{o:null,on:false,pe:0,pn:0,ve:0,vn:0,a:0,b:0,c:0,yaw:0,goodT:-1e9,rej:0,
   dist:0,dDr:0,moveT:0,asc:0,altF:null,altT:-Infinity,altRef:null,stride:0.7,strideN:0,track:[],raw:[],trT:-1e9}}
 let S=fresh(), liveLog=Telemetry.create();
@@ -397,6 +437,9 @@ function step(dt,aig,wr,al){
   let lin=sub(a,sc(S.u,G));
   if(al){const l2=sc(al,S.s);if(len(l2)>0.8){S.lC=S.lC*0.99+dot(l2,lin);S.ls=S.lC<0?-1:1}lin=sc(l2,S.ls)}
   S.lin=lin;
+  // Schütteln: drei kräftige Ausschläge (> 1,4 g) innerhalb einer Sekunde, nicht beim Gehen oder Laufen
+  if(len(lin)>14&&S.t-S.shkLast>0.12&&S.cad<40){S.shkLast=S.t;S.shk=S.shk.filter(t=>S.t-t<1);S.shk.push(S.t);
+    if(S.shk.length>=3&&S.t-S.shkEvT>1.5){S.shkEv++;S.shkEvT=S.t;S.shk=[]}}
   const u=S.u,av=dot(lin,u),h=sub(lin,sc(u,av));
   let Fh=sub(FR.F,sc(u,dot(FR.F,u)));if(len(Fh)<0.25)Fh=sub(FR.U,sc(u,dot(FR.U,u)));Fh=nrm(Fh);
   const Rh=crs(Fh,u);
@@ -456,17 +499,22 @@ function spectrum(fs){
    Tonhöhe = Schwingfrequenz × 2^oct (Intervalle bleiben erhalten), Lautstärke der Teiltöne = relative Amplitude,
    Gesamtlautstärke folgt dem RMS und, schnell, der momentanen Beschleunigung (Schritte werden als Puls hörbar). */
 const snd={on:false,ctx:null,osc:[],g:[],fq:[],gv:[],master:null,env:0,ver:-1};
-function sndInit(){
+function actx(){                                   // ein AudioContext für Ton und Musik
+  if(snd.ctx)return snd.ctx;
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}   // spielt auch bei Stummschalter
-  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
-  const c=new AC(),comp=c.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=6;comp.connect(c.destination);
-  snd.ctx=c;snd.master=c.createGain();snd.master.gain.value=0;snd.master.connect(comp);
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+  return snd.ctx=new AC();
+}
+function sndInit(){
+  const c=actx();if(!c)return false;
+  const comp=c.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=6;comp.connect(c.destination);
+  snd.master=c.createGain();snd.master.gain.value=0;snd.master.connect(comp);
   for(let i=0;i<NP;i++){const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=440;g.gain.value=0;
     o.connect(g);g.connect(snd.master);o.start();snd.osc.push(o);snd.g.push(g);snd.fq.push(440);snd.gv.push(0)}
   return true;
 }
 function sndToggle(){
-  if(!snd.ctx&&!sndInit())return toast('Dieser Browser kann keine Töne erzeugen');
+  if(!snd.master&&!sndInit())return toast('Dieser Browser kann keine Töne erzeugen');
   snd.on=!snd.on;
   if(snd.on){snd.ctx.resume();snd.ver=-1;if(A.mode==='idle')toast('Ton startet mit der Messung oder der Demo')}
   else snd.master.gain.setTargetAtTime(0,snd.ctx.currentTime,0.05);
@@ -474,7 +522,7 @@ function sndToggle(){
 }
 function paintSnd(){$('sndBtn').setAttribute('aria-pressed',String(snd.on));for(const b of $('oct').children)b.setAttribute('aria-pressed',String(Number(b.dataset.o)===cfg.oct))}
 function sndTick(){
-  if(!snd.on||!snd.ctx)return;
+  if(!snd.on||!snd.master)return;
   const c=snd.ctx,now=c.currentTime,mul=2**cfg.oct,P=S.peaks||[];
   if(S.peakV!==snd.ver){snd.ver=S.peakV;
     const used=new Array(NP).fill(false),amax=P.length?P[0].a:1;
@@ -491,6 +539,95 @@ function sndTick(){
   const quiet=A.mode==='idle'||(A.mode==='play'&&A.play&&A.play.paused);
   snd.master.gain.setTargetAtTime(quiet?0:0.5*L*(0.35+0.65*m),now,0.03);
 }
+
+/* ---------- Musik: Lautstärke per Bewegung ----------
+   Die App spielt die Datei selbst (Web Audio) und regelt nur ihre eigene Verstärkung.
+   Die Systemlautstärke von iOS kann eine Web-App nicht ändern. Lautsprecher und Obergrenze gelten für alles.
+   Drehen: Gierwinkel aus dem Gyroskop, wenn das Gerät flach liegt (270° = leise bis Obergrenze).
+   Neigen: Nicken bezogen auf die Bezugslage, ±8° Totzone, bis 40 %/s.
+   Tempo: Grundlautstärke plus Anteil aus GPS-Tempo (bis 120 km/h) oder Schrittfrequenz, etwas RMS dazu. */
+const mus={buf:null,src:null,gain:null,name:'Sensorfusion Groove',demo:true,playing:false,loading:false,off:0,t0:0,
+  vol:cfg.mvol,boost:0,out:0,muted:false,shk:0,sRef:null,yaw:null,hint:'',drag:false};
+const demoTrack=()=>fetch('beispiel.mp3').then(r=>{if(!r.ok)throw new Error('http');return r.arrayBuffer()});
+function decode(c,ab){return new Promise((res,rej)=>{const p=c.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)})}
+async function musLoad(get,name,demo){
+  const c=actx();if(!c)return toast('Dieser Browser kann keine Töne erzeugen');
+  c.resume();musPause();mus.loading=true;mus.name=name;mus.demo=demo;paintMus();
+  try{mus.buf=await decode(c,await get())}
+  catch(e){mus.buf=null;mus.loading=false;paintMus();return toast(demo?'Der Beispiel-Track konnte nicht geladen werden':'Diese Datei kann das iPhone hier nicht abspielen')}
+  mus.loading=false;mus.off=0;musPlay();
+}
+function musPos(){return !mus.buf?0:mus.playing?(snd.ctx.currentTime-mus.t0)%mus.buf.duration:mus.off}
+function musPlay(){
+  const c=actx();if(!c||!mus.buf)return;c.resume();
+  if(!mus.gain){mus.gain=c.createGain();mus.gain.gain.value=0;mus.gain.connect(c.destination)}
+  const s=c.createBufferSource(),off=mus.off%mus.buf.duration;s.buffer=mus.buf;s.loop=true;s.connect(mus.gain);s.start(0,off);
+  mus.src=s;mus.t0=c.currentTime-off;mus.playing=true;paintMus();
+}
+function musPause(){
+  if(!mus.playing)return;const c=snd.ctx;mus.off=musPos();
+  mus.gain.gain.setTargetAtTime(0,c.currentTime,0.015);try{mus.src.stop(c.currentTime+0.08)}catch(e){}
+  mus.src=null;mus.playing=false;paintMus();
+}
+const PLAY_M='<svg viewBox="0 0 24 24" width="28" height="28"><path d="M8 4.5v15l12-7.5z" fill="currentColor"/></svg>';
+const PAUSE_M='<svg viewBox="0 0 24 24" width="28" height="28"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z" fill="currentColor"/></svg>';
+function paintMus(){
+  $('mPlay').innerHTML=mus.playing?PAUSE_M:PLAY_M;$('mPlay').setAttribute('aria-label',mus.playing?'Pause':'Abspielen');$('mPlay').disabled=mus.loading;
+  for(const b of $('mMode').children)b.setAttribute('aria-pressed',String(b.dataset.m===cfg.mmode));
+  T('mVolL',cfg.mmode==='auto'?'Grundlautstärke':'Lautstärke');
+}
+function musTick(dtw){
+  if(mus.sRef!==S){mus.sRef=S;mus.shk=S.shkEv;mus.yaw=null}
+  const m=cfg.mmode,run=A.mode!=='idle'&&S.n>0&&!(A.mode==='play'&&A.play&&A.play.paused);
+  let h;
+  if(S.shkEv!==mus.shk){mus.shk=S.shkEv;if(m!=='off'&&run){mus.muted=!mus.muted;toast(mus.muted?'Stumm · nochmal schütteln für Ton':'Ton wieder an')}}
+  if(m==='off'){h='Nur der Schieberegler steuert die Lautstärke. Wähle Drehen, Neigen oder Tempo.';mus.yaw=null}
+  else if(!run){h=A.mode==='idle'?'Starte die Sensoren oder die Demo, dann steuert deine Bewegung die Lautstärke.':'Die Wiedergabe ist pausiert.';mus.yaw=null}
+  else if(m==='knob'){
+    const flat=Math.abs(S.u[2])>0.75;
+    if(flat&&mus.yaw!=null){const d=S.yawG-mus.yaw;if(Math.abs(d)<60)mus.vol+=d/270}
+    mus.yaw=S.yawG;
+    h=flat?'Drehe das iPhone wie einen Drehknopf: im Uhrzeigersinn lauter, gegen den Uhrzeigersinn leiser.':'Halte das iPhone flach, dann wirkt es wie ein Drehknopf.';
+  }else if(m==='tilt'){
+    const p=S.pitch,a=Math.abs(p),r=a>8?clamp((a-8)/32,0,1)*0.4*(p<0?1:-1):0;
+    mus.vol+=r*dtw;
+    h=r>0?'Nach vorn geneigt: wird lauter.':r<0?'Nach hinten geneigt: wird leiser.':
+      `Gerade halten hält die Lautstärke. Nach vorn kippen macht lauter, nach hinten leiser (Bezug: ${cfg.mount==='flat'?'flach':cfg.mount==='tare'?'genullt':'aufrecht'}).`;
+  }else{
+    const v=speedNow(),kmh=v!=null?v*3.6:0,Lv=clamp(kmh/120,0,1),Lc=clamp((S.cad-60)/120,0,1),Lr=clamp(S.rms/4,0,1)*0.3;
+    mus.boost+=(Math.min(1,Math.max(Lv,Lc)+Lr)-mus.boost)*Math.min(1,dtw/1.5);
+    h=`Grundlautstärke plus ${fmt(mus.boost*100)}\u00a0% `+(Lc>Lv?`bei ${fmt(S.cad)}\u00a0Schritten pro Minute`:v!=null?`bei ${fmt(kmh)}\u00a0km/h`:'aus der Bewegung')+'. Je schneller, desto lauter.';
+  }
+  if(m!=='auto'||!run)mus.boost+=(0-mus.boost)*Math.min(1,dtw/1.5);
+  mus.vol=clamp(mus.vol,0,cfg.mcap);
+  mus.out=clamp(mus.vol+(cfg.mcap-mus.vol)*mus.boost,0,cfg.mcap);
+  mus.hint=mus.muted?'Stumm. Dreimal kräftig schütteln schaltet den Ton wieder ein.':h;
+  if(mus.gain&&mus.playing)mus.gain.gain.setTargetAtTime(mus.muted?0:mus.out*mus.out,snd.ctx.currentTime,0.06);
+}
+let knobSig='';
+function drawKnob(){
+  const sig=[mus.out.toFixed(3),mus.vol.toFixed(3),cfg.mcap,mus.muted,cfg.mmode,$('knob').clientWidth].join();if(sig===knobSig)return;knobSig=sig;
+  const[x,w,h]=prep($('knob')),cx=w/2,cy=h/2,R=Math.min(w,h)/2-10,a0=0.75*Math.PI,span=1.5*Math.PI,ang=v=>a0+span*v;
+  const at=(a,r)=>[cx+Math.cos(a)*r,cy+Math.sin(a)*r];
+  x.lineCap='round';x.lineWidth=10;
+  x.strokeStyle='#223344';x.beginPath();x.arc(cx,cy,R,a0,a0+span);x.stroke();
+  if(mus.out>0.002){x.strokeStyle=mus.muted?'#5d6b7b':C.cy;x.beginPath();x.arc(cx,cy,R,a0,ang(mus.out));x.stroke()}
+  if(cfg.mmode==='auto'&&mus.out-mus.vol>0.01){x.strokeStyle='#ffffff';x.lineWidth=3;x.beginPath();x.moveTo(...at(ang(mus.vol),R-8));x.lineTo(...at(ang(mus.vol),R+8));x.stroke()}
+  x.strokeStyle=C.am;x.lineWidth=3;x.beginPath();x.moveTo(...at(ang(cfg.mcap),R-9));x.lineTo(...at(ang(cfg.mcap),R+9));x.stroke();
+  x.fillStyle='#16222e';x.beginPath();x.arc(cx,cy,R-17,0,7);x.fill();
+  x.strokeStyle=C.ink;x.lineWidth=3;x.beginPath();x.moveTo(...at(ang(mus.out),R-34));x.lineTo(...at(ang(mus.out),R-23));x.stroke();
+  x.fillStyle=mus.muted?C.dim:C.ink;x.textAlign='center';x.textBaseline='middle';
+  x.font=`700 ${mus.muted?18:Math.round(R*0.4)}px ${FONT}`;x.fillText(mus.muted?'stumm':fmt(mus.out*100)+' %',cx,cy);
+}
+function musText(){
+  const d=mus.buf?.duration;
+  T('mName',mus.name);
+  T('mSub',mus.loading?'Wird geladen …':!mus.buf?'Beispiel-Track · tippe auf Abspielen':`${mus.demo?'Beispiel':'Eigene Datei'} · ${hms(musPos())} / ${hms(d)} · Endlosschleife`);
+  T('mState',mus.playing?(mus.muted?'Stumm':'Spielt über die aktuelle Audioausgabe'):'Pausiert');
+  T('mHint',mus.hint);T('mVolV',fmt(mus.vol*100)+' %');T('mCapV',fmt(cfg.mcap*100)+' %');
+  if(!mus.drag)$('mVol').value=String(Math.round(mus.vol*100));
+}
+setInterval(()=>{if(Math.abs(cfg.mvol-mus.vol)>0.004){cfg.mvol=mus.vol;save()}},3000);
 function analyse(){
   const fs=S.hz||60,m=Math.min(S.bfill,Math.round(fs));let ss=0;
   for(let i=1;i<=m;i++){const j=(S.bi-i+N)%N;ss+=S.bx[j]**2+S.by[j]**2+S.bz[j]**2}
@@ -1013,14 +1150,15 @@ function loop(now){
   requestAnimationFrame(loop);
   const dtw=lastF?Math.min((now-lastF)/1000,0.1):0;lastF=now;
   if(A.mode==='play'&&A.play)playTick(dtw);
-  sndTick();
+  sndTick();musTick(dtw);
+  if(studio.view==='music')drawKnob();
   studio.tick(now);
   if(studio.view==='instruments'){
     if(S.n!==lastN){lastN=S.n;drawADI();drawGG();drawStrip()}
     if(now-lastTrk>250){lastTrk=now;drawTrack()}
   }
   if(studio.view==='frequency'&&S.specNew){S.specNew=false;drawFFT()}
-  if(now-lastTxt>120){lastTxt=now;text();
+  if(now-lastTxt>120){lastTxt=now;text();musText();
     $('rec').disabled=(!S.n||!!A.recId)&&!A.rec;
     $('mark').disabled=!S.n;
   }
@@ -1038,7 +1176,7 @@ async function wake(){
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState!=='visible')return;
-  wake();if(snd.on&&snd.ctx)snd.ctx.resume()
+  wake();if((snd.on||mus.playing)&&snd.ctx)snd.ctx.resume()
 });
 
 function watch(){
@@ -1179,8 +1317,21 @@ $('imp').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0]
 
 $('sndBtn').addEventListener('click',sndToggle);
 $('oct').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cfg.oct=Number(b.dataset.o);save();snd.ver=-1;paintSnd()});
-markMount();paintSnd();preview();
-if(location.search.includes('debug')){Object.defineProperty(window,'S',{get:()=>S});window.A=A;window.snd=snd;window.dbg={studio,log:()=>A.play?.log||liveLog,processAll,startPlay,Store,feedTo,renderList,rawCSV,derivedCSV,gpx}}
+$('mPlay').addEventListener('click',()=>{if(mus.loading)return;if(!mus.buf)musLoad(demoTrack,'Sensorfusion Groove',true);else mus.playing?musPause():musPlay()});
+$('mDemo').addEventListener('click',()=>{if(!mus.loading)musLoad(demoTrack,'Sensorfusion Groove',true)});
+$('mFile').addEventListener('click',()=>{const c=actx();c&&c.resume()});   // im Tipp entsperren, das Auswählen zählt nicht als Geste
+$('mFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  if(f.size>80e6)return toast('Die Datei ist zu groß für den Arbeitsspeicher (max. 80 MB)');
+  musLoad(()=>f.arrayBuffer(),f.name.replace(/\.[^.]+$/,''),false)});
+$('mMode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cfg.mmode=b.dataset.m;save();mus.yaw=null;paintMus();
+  if(cfg.mmode!=='off'&&A.mode==='idle')toast('Starte die Sensoren oder die Demo');
+  if(cfg.mmode!=='off'&&!mus.playing&&!mus.loading)toast('Tippe auf Abspielen, um die Steuerung zu hören')});
+$('mVol').addEventListener('input',e=>{mus.drag=true;mus.vol=clamp(Number(e.target.value)/100,0,cfg.mcap)});
+$('mVol').addEventListener('change',()=>{mus.drag=false;cfg.mvol=mus.vol;save()});
+$('mCap').value=String(Math.round(cfg.mcap*100));
+$('mCap').addEventListener('input',e=>{cfg.mcap=Number(e.target.value)/100;mus.vol=Math.min(mus.vol,cfg.mcap);save()});
+markMount();paintSnd();paintMus();preview();
+if(location.search.includes('debug')){Object.defineProperty(window,'S',{get:()=>S});window.A=A;window.snd=snd;window.mus=mus;window.dbg={studio,log:()=>A.play?.log||liveLog,processAll,startPlay,Store,feedTo,renderList,rawCSV,derivedCSV,gpx}}
 addEventListener('resize',redraw);
 requestAnimationFrame(loop);
 Store.list().then(L=>{A.list=L;paint();finalizeOpen()}).catch(()=>paint());
