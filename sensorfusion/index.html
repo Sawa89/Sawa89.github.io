@@ -1335,7 +1335,16 @@ if(location.search.includes('debug')){Object.defineProperty(window,'S',{get:()=>
 addEventListener('resize',redraw);
 requestAnimationFrame(loop);
 Store.list().then(L=>{A.list=L;paint();finalizeOpen()}).catch(()=>paint());
-if('serviceWorker'in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&isSecureContext){
+  // Neue Version: in der Vorschau sofort neu laden, sonst Hinweis und beim nächsten Öffnen.
+  // Beim Zurückkehren in die App (iOS hält Home-Bildschirm-Apps offen) höchstens alle 10 min nach Updates sehen.
+  const had=!!navigator.serviceWorker.controller;let checked=Date.now();
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had)return;
+    if(A.mode==='idle'&&!A.rec&&!A.play&&!mus.playing)location.reload();else toast('Neue Version geladen · aktiv beim nächsten Öffnen')});
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||Date.now()-checked<6e5)return;
+    checked=Date.now();navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})});
+}
 }
 </script>
 </body>
