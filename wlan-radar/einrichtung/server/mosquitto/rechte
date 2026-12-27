@@ -1,0 +1,21 @@
+# Sensoren melden Werte und nehmen nur Befehle an.
+user sensor
+topic write radar/+/status
+topic write radar/+/wert
+topic write radar/+/rssi
+topic write radar/+/bewegt
+topic write radar/+/schwelle
+topic write radar/+/kalibriert_gerade
+topic read radar/+/kalibrieren
+topic read radar/+/schwelle/setzen
+
+# Die Web-App liest alles, speichert den Grundriss und kann neu kalibrieren.
+user app
+topic read radar/#
+topic write radar/plan
+topic write radar/+/kalibrieren
+
+# Der Aufzeichnungsdienst liest Werte und schreibt den Tagesverlauf.
+user verlauf
+topic read radar/#
+topic write radar/verlauf

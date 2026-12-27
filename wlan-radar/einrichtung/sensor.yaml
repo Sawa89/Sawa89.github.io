@@ -1,0 +1,102 @@
+# WLAN-Radar: Firmware für einen Sensor (ESPHome ab 2026.12)
+#
+# Pro Sensor nur die beiden Zeilen unter "substitutions" ändern:
+#   raum  Kennung ohne Umlaute und Leerzeichen, sie erscheint im MQTT-Thema
+#   name  Anzeigename
+#
+# Flashen per USB:  esphome run sensor.yaml
+# Weitere Sensoren: esphome -s raum bad -s name Bad run sensor.yaml
+
+substitutions:
+  raum: kueche
+  name: Küche
+
+esphome:
+  name: radar-${raum}
+  friendly_name: Radar ${name}
+
+# ESP32-S3: variant auf esp32s3 ändern. Auch esp32c3 und esp32 gehen.
+esp32:
+  variant: esp32c6
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+
+wifi:
+  ssid: !secret wlan_name
+  password: !secret wlan_passwort
+  # Bei Mesh oder Repeater den stärksten Zugangspunkt fest vorgeben:
+  # bssid: AA:BB:CC:DD:EE:FF
+
+ota:
+  - platform: esphome
+    password: !secret ota_passwort
+
+# Verschlüsselt über Port 443. Der Reverse Proxy auf dem Server nimmt die Verbindung an.
+mqtt:
+  broker: !secret radar_server
+  port: 443
+  transport: wss
+  ws_path: /mqtt
+  username: sensor
+  password: !secret sensor_passwort
+  topic_prefix: radar/${raum}
+  discovery: false
+  discover_ip: false
+  log_topic: null
+  birth_message:
+    topic: radar/${raum}/status
+    payload: online
+    retain: true
+  will_message:
+    topic: radar/${raum}/status
+    payload: offline
+    retain: true
+  shutdown_message:
+    topic: radar/${raum}/status
+    payload: offline
+    retain: true
+
+# Pingt den Router 100-mal pro Sekunde an und wertet aus, wie sich das Funksignal ändert.
+espectre:
+  detection_algorithm: lightweight
+
+sensor:
+  - platform: espectre
+    movement:
+      name: Bewegungswert
+      state_topic: radar/${raum}/wert
+      retain: false
+      # Höchstwert aus zwei Auswertungen, also zwei Meldungen pro Sekunde
+      filters:
+        - max:
+            window_size: 2
+            send_every: 2
+            send_first_at: 1
+  - platform: wifi_signal
+    name: Signalstärke
+    state_topic: radar/${raum}/rssi
+    update_interval: 60s
+
+binary_sensor:
+  - platform: espectre
+    motion:
+      name: Bewegung
+      state_topic: radar/${raum}/bewegt
+    calibrating:
+      name: Kalibrierung läuft
+      state_topic: radar/${raum}/kalibriert_gerade
+
+number:
+  - platform: espectre
+    threshold:
+      name: Schwelle
+      state_topic: radar/${raum}/schwelle
+      command_topic: radar/${raum}/schwelle/setzen
+
+button:
+  - platform: espectre
+    name: Neu kalibrieren
+    command_topic: radar/${raum}/kalibrieren

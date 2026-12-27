@@ -1,0 +1,25 @@
+# WLAN-Radar: MQTT-Broker und Aufzeichnung. Anleitung in README.md.
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    # Nur lokal erreichbar. Von außen führt der Weg über Caddy mit TLS.
+    ports: ["127.0.0.1:9001:9001"]
+    volumes:
+      - ./mosquitto:/mosquitto/config
+      - mosquitto-daten:/mosquitto/data
+
+  verlauf:
+    build: ./verlauf
+    restart: unless-stopped
+    depends_on: [mosquitto]
+    environment:
+      MQTT_HOST: mosquitto
+      MQTT_USER: verlauf
+      MQTT_PASSWORD: ${VERLAUF_PASSWORT:?In der Datei .env setzen}
+    volumes:
+      - verlauf-daten:/daten
+
+volumes:
+  mosquitto-daten:
+  verlauf-daten:

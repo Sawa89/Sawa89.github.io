@@ -1,0 +1,4 @@
+# In /etc/caddy/Caddyfile ergänzen, danach: sudo systemctl reload caddy
+radar.meine-domain.de {
+	reverse_proxy /mqtt 127.0.0.1:9001
+}

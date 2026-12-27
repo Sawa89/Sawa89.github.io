@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>WLAN-Radar</title>
+  <meta name="description" content="Zeigt auf dem Grundriss deiner Wohnung, wo sich gerade etwas bewegt. Gemessen über das WLAN mit ESP32-Sensoren, ohne Kamera.">
+  <meta name="theme-color" content="#1d2a47">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss: ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="WLAN-Radar">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-180.png">
+  <link rel="preload" href="fonts/barlow-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="radar.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <b>WLAN-Radar</b>
+  <nav aria-label="Bereiche">
+    <button data-tab="live">Jetzt</button>
+    <button data-tab="plan">Grundriss</button>
+    <button data-tab="setup">Einrichten</button>
+  </nav>
+</header>
+
+<main>
+  <div class="left">
+    <div class="now" data-for="live">
+      <h1 id="headline" role="status">…</h1>
+      <p id="subline"></p>
+    </div>
+    <div class="now" data-for="plan" hidden>
+      <h1>Grundriss</h1>
+      <p>Tippe etwas an und zieh es an seinen Platz.</p>
+    </div>
+    <div class="now" data-for="setup" hidden>
+      <h1>Einrichten</h1>
+      <p>So kommen echte Messwerte aus deiner Wohnung hierher.</p>
+    </div>
+
+    <div id="stage" data-for="live plan">
+      <canvas id="light" aria-hidden="true"></canvas>
+      <svg id="drawing" role="img" aria-label="Grundriss der Wohnung"></svg>
+    </div>
+
+    <div data-for="live">
+      <div class="legend">
+        <span><svg viewBox="0 0 16 16"><circle class="k-router" cx="8" cy="8" r="5"/><circle class="k-core" cx="8" cy="8" r="2"/></svg>Router</span>
+        <span><svg viewBox="0 0 16 16"><rect class="k-sensor" x="4" y="4" width="8" height="8" transform="rotate(45 8 8)"/></svg>Sensor</span>
+        <span id="personKey"><svg viewBox="0 0 16 16"><circle class="k-person" cx="8" cy="8" r="5"/></svg>simulierte Person</span>
+      </div>
+      <div id="demoNote" class="note">
+        <p><strong>Das ist eine Simulation.</strong> Tippe in einen Raum, um die Person dorthin zu schicken. Für deine Wohnung brauchst du ESP32-Sensoren.</p>
+        <button data-tab="setup" class="solid">Sensoren einrichten</button>
+      </div>
+      <div id="found" class="note" hidden></div>
+    </div>
+
+    <div id="tools" data-for="plan" hidden>
+      <button data-add="room">Raum hinzufügen</button>
+      <button data-add="door">Tür hinzufügen</button>
+      <button data-add="sensor">Sensor hinzufügen</button>
+      <button id="undo" disabled>Rückgängig</button>
+    </div>
+  </div>
+
+  <div class="right">
+    <section data-for="live" id="day">
+      <h2>Letzte 24 Stunden</h2>
+      <p id="readout"></p>
+      <div id="timeline">
+        <div id="rows"></div>
+        <div id="scrub"><i id="cursor" hidden></i><input id="time" type="range" min="0" max="1439" value="1439" aria-label="Uhrzeit auswählen"></div>
+        <div id="hours"></div>
+      </div>
+      <p class="hint" id="dayHint"></p>
+    </section>
+
+    <section data-for="live">
+      <h2>Sensoren</h2>
+      <ul id="sensors"></ul>
+      <p class="hint">Der Strich markiert die Schwelle, ab der ein Sensor Bewegung meldet.</p>
+    </section>
+
+    <section data-for="plan" id="inspector" hidden></section>
+
+    <section data-for="plan" hidden>
+      <h2>Lassen sich die Räume unterscheiden?</h2>
+      <ul id="quality"></ul>
+      <p class="hint">Geschätzt aus simulierten Personen und der Lage von Router und Sensoren. Echte Wände können das Ergebnis ändern. Verschiebe Sensoren oder füge welche hinzu, bis jeder Raum gut abschneidet.</p>
+    </section>
+
+    <section data-for="setup" id="connect" hidden>
+      <h2>Verbindung</h2>
+      <p id="connection"></p>
+      <form id="form" autocomplete="on">
+        <label>Serveradresse<input id="server" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="radar.meine-domain.de" required></label>
+        <label>Benutzername<input id="user" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username" value="app"></label>
+        <label>Passwort<input id="password" type="password" autocomplete="current-password"></label>
+        <button class="solid">Verbinden</button>
+      </form>
+      <button id="disconnect" hidden>Trennen und Simulation zeigen</button>
+      <p class="hint">Die Zugangsdaten bleiben im Speicher dieses Browsers. Diese Seite ist öffentlich, deine Messwerte liegen nur auf deinem Server.</p>
+    </section>
+
+    <section data-for="setup" id="learn" hidden>
+      <h2>Räume anlernen</h2>
+      <p id="learnText"></p>
+      <ul id="learnRooms"></ul>
+    </section>
+
+    <section data-for="setup" class="wide" hidden>
+      <h2>Schritt für Schritt</h2>
+      <ol id="steps">
+        <li><h3>Sensoren besorgen</h3>
+          <p>Ein Browser kommt nicht an die WLAN-Messwerte heran, weder auf dem iPhone noch am PC. Das übernehmen kleine Platinen mit ESP32-C6 oder ESP32-S3. Plane eine pro Raum ein, jede an einem USB-Netzteil. Dein Router bleibt, wie er ist.</p></li>
+        <li><h3>Grundriss zeichnen</h3>
+          <p>Trag unter <button data-tab="plan" class="inline">Grundriss</button> deine Räume, den Router und die geplanten Sensorplätze ein. Dort siehst du vor dem Kauf, ob die Plätze reichen.</p></li>
+        <li><h3>Server vorbereiten</h3>
+          <p>Auf deinem VPS laufen ein MQTT-Broker und ein kleiner Dienst, der den Tagesverlauf aufzeichnet. Caddy verschlüsselt die Verbindung. Dateien und Befehle: <a href="https://github.com/Sawa89/Sawa89.github.io/tree/main/wlan-radar/einrichtung/server">Serverpaket auf GitHub</a>.</p></li>
+        <li><h3>Sensoren flashen</h3>
+          <p>Die fertige ESPHome-Konfiguration nutzt die Bewegungserkennung ESPectre. Pro Sensor änderst du nur Kennung und Name: <a href="https://github.com/Sawa89/Sawa89.github.io/blob/main/wlan-radar/einrichtung/sensor.yaml">sensor.yaml</a>. Lass die Wohnung beim ersten Start kurz ruhig, dann stellt sich die Schwelle selbst ein.</p></li>
+        <li><h3>Verbinden und anlernen</h3>
+          <p>Trag unter „Verbindung“ die Adresse deines Servers ein. Geh danach jeden Raum einmal ab. So lernt die Ortung, wie deine Wände das Signal verändern.</p></li>
+      </ol>
+      <p class="hint">Was die Technik nicht kann: Personen erkennen, zählen oder jemanden finden, der still sitzt. Bewegen sich zwei Personen in verschiedenen Räumen, zeigt die Karte nur einen Ort. Haustiere und Bewegung hinter dünnen Wänden können Fehlmeldungen auslösen. Als Alarmanlage ist das nicht geeignet. Sag Mitbewohnern und Gästen, dass gemessen wird.</p>
+      <p class="hint"><a href="https://github.com/Sawa89/Sawa89.github.io/blob/main/wlan-radar/README.md">Bedienung und Technik im Detail</a></p>
+    </section>
+  </div>
+</main>
+</body>
+</html>
