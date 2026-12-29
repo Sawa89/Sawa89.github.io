@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Handheld</title>
+  <meta name="description" content="Startet und stoppt Messungen am Laser-Handheld über Bluetooth und macht das iPhone zum zweiten Lagesensor.">
+  <meta name="theme-color" content="#e9edec">
+  <meta name="referrer" content="no-referrer">
+  <!-- Kein Manifest und keine Content-Security-Policy: Bluetooth kommt in Safari aus einer Erweiterung. Sie fehlt in Apps auf dem Home-Bildschirm und muss ihr Skript in die Seite laden dürfen. -->
+  <link rel="icon" href="icon.svg">
+  <link rel="preload" href="fonts/barlow-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body data-view="idle">
+<header>
+  <b>Handheld</b>
+  <span id="simulated" hidden>Nur Simulation</span>
+  <button id="leave" hidden>Trennen</button>
+</header>
+
+<main>
+  <canvas id="bore" data-for="idle control" aria-hidden="true"></canvas>
+
+  <div class="side">
+    <div id="lead">
+      <h1 id="headline" role="status">Handheld steuern</h1>
+      <p id="subline">Starte und stoppe Messungen und nutze das iPhone auf Wunsch als zweiten Lagesensor.</p>
+    </div>
+
+    <section data-for="idle">
+      <div class="choices">
+        <button id="connect" class="solid">Handheld verbinden</button>
+        <button id="simulate">Ohne Gerät ausprobieren</button>
+      </div>
+      <details id="setup">
+        <summary>Bluetooth in Safari einrichten</summary>
+        <p>Safari kann von sich aus kein Bluetooth. Die kostenlose Erweiterung beacio ergänzt es ab iOS 18.</p>
+        <ol>
+          <li><a href="https://apps.apple.com/de/app/beacio/id6761301368" rel="noreferrer">beacio aus dem App Store</a> installieren.</li>
+          <li>Einstellungen, Apps, Safari, Erweiterungen, beacio öffnen. Die Erweiterung erlauben und darunter „Andere Websites“ auf „Erlauben“ stellen.</li>
+          <li>Diese Seite in einem normalen Safari-Tab neu laden. Vom Home-Bildschirm aus geht es nicht.</li>
+          <li>Ist Bluetooth danach noch gesperrt: Seitenmenü neben der Adresse antippen, beacio wählen, „Enable Web Bluetooth“.</li>
+        </ol>
+        <button id="reload">Seite neu laden</button>
+        <p>Klappt das nicht, öffne die Seite im Browser <a href="https://apps.apple.com/de/app/bluenet-web-ble-browser/id1492822055" rel="noreferrer">Bluefy</a>. Auf Android und am PC geht es mit Chrome oder Edge.</p>
+      </details>
+    </section>
+
+    <section data-for="waiting">
+      <p id="code"></p>
+      <p>Das Display des Handhelds zeigt dieselbe Zahl. Tippe dort auf „Erlauben“.</p>
+    </section>
+
+    <section data-for="refused">
+      <button id="again" class="solid">Erneut fragen</button>
+    </section>
+
+    <section data-for="control" class="axes">
+      <div id="pitch"><h2>Querachse</h2><output>–</output><div class="scale"><i></i></div></div>
+      <div id="yaw"><h2>Vertikalachse</h2><output>–</output><div class="scale"><i></i></div></div>
+      <p id="tolerance"></p>
+    </section>
+
+    <section data-for="control" class="reference">
+      <label for="reference">
+        <span><b>iPhone als Referenz</b><small id="referenceState"></small></span>
+        <input type="checkbox" id="reference" role="switch">
+      </label>
+      <ol id="guide" hidden>
+        <li>Leg das iPhone flach auf das Rohr, die Oberkante in Blickrichtung des Handhelds.</li>
+        <li>Richte den Handheld im Rohr aus.</li>
+        <li>Tippe auf „Nullen“ und lass beide kurz ruhig.</li>
+      </ol>
+      <button id="tare">Nullen</button>
+    </section>
+  </div>
+</main>
+
+<footer data-for="control">
+  <p id="notice" role="status"></p>
+  <div class="actions" id="starts">
+    <button id="snapshot">Snapshot</button>
+    <button id="start" class="solid">Kontinuierlich starten</button>
+  </div>
+  <button id="stop" class="stop" hidden>Stoppen</button>
+  <p class="warning">Start schaltet den Laser (Klasse 3B) ein. Alle am Rohr brauchen eine Schutzbrille.</p>
+</footer>
+</body>
+</html>

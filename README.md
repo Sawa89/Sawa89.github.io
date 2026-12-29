@@ -11,3 +11,7 @@ Berechne deine monatliche Rate und dein Baubudget. Vergleiche verschiedene Rück
 [WLAN-Radar öffnen](https://sawa89.github.io/wlan-radar/) · [Bedienung und Technik](wlan-radar/README.md)
 
 Sieh auf dem Grundriss deiner Wohnung, wo sich gerade etwas bewegt. Gemessen über das WLAN mit ESP32-Sensoren, ohne Kamera. Ohne Sensoren läuft hier eine Simulation.
+
+[Handheld öffnen](https://sawa89.github.io/handheld/) · [Bedienung und Technik](handheld/README.md)
+
+Starte und stoppe Messungen am Laser-Handheld über Bluetooth und nutze das iPhone als zweiten Lagesensor. Ohne Gerät läuft eine Simulation.
