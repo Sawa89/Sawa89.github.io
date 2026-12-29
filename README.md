@@ -10,4 +10,4 @@ Berechne deine monatliche Rate und dein Baubudget. Vergleiche verschiedene Rück
 
 [WLAN-Radar öffnen](https://sawa89.github.io/wlan-radar/) · [Bedienung und Technik](wlan-radar/README.md)
 
-Sieh auf dem Grundriss deiner Wohnung, wo sich gerade etwas bewegt. Gemessen über das WLAN mit ESP32-Sensoren, ohne Kamera. Ohne Sensoren läuft eine Simulation.
+Sieh auf dem Grundriss deiner Wohnung, wo sich gerade etwas bewegt. Gemessen über das WLAN mit ESP32-Sensoren, ohne Kamera. Ohne Sensoren läuft hier eine Simulation.
