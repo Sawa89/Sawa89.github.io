@@ -8,6 +8,10 @@ Erkunde eine simulierte Bewegungsspur oder nutze die Sensoren deines iPhones fü
 
 Berechne deine monatliche Rate und dein Baubudget. Vergleiche verschiedene Rücklagen und prüfe, was dir bei höheren Baukosten, weniger Einkommen oder steigenden Zinsen bleibt. Die Berechnung läuft lokal im Browser.
 
+[Hausrundgang öffnen](https://sawa89.github.io/hausrundgang/)
+
+Geh frei durch das geplante Haus und den Garten. Am PC mit Tastatur und Maus, am Handy mit dem Finger. Beim ersten Öffnen werden 11 bis 13 MB geladen.
+
 [WLAN-Radar öffnen](https://sawa89.github.io/wlan-radar/) · [Bedienung und Technik](wlan-radar/README.md)
 
 Sieh auf dem Grundriss deiner Wohnung, wo sich gerade etwas bewegt. Gemessen über das WLAN mit ESP32-Sensoren, ohne Kamera. Ohne Sensoren läuft hier eine Simulation.
