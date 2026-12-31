@@ -10,7 +10,7 @@ Berechne deine monatliche Rate und dein Baubudget. Vergleiche verschiedene Rück
 
 [Hausrundgang öffnen](https://sawa89.github.io/hausrundgang/)
 
-Geh frei durch das geplante Haus und den Garten. Am PC mit Tastatur und Maus, am Handy mit dem Finger. Beim ersten Öffnen werden 11 bis 13 MB geladen.
+Geh frei durch das geplante Haus und den Garten. Am PC mit Tastatur und Maus, am Handy mit dem Finger und durch Drehen des Handys. Beim ersten Öffnen werden 11 bis 13 MB geladen.
 
 [WLAN-Radar öffnen](https://sawa89.github.io/wlan-radar/) · [Bedienung und Technik](wlan-radar/README.md)
 
